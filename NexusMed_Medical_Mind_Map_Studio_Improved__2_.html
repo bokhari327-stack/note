@@ -323,6 +323,13 @@
     .mind-node.is-collapsed{border-style:dashed}
     .mind-node.is-collapsed::after{content:attr(data-hidden);position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);background:#7c3aed;color:#fff;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px}
     @media print{.app-header,#pages-sidebar,#mobile-bottom-dock,#status-toast,#search-panel{display:none!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+    .tools-panel{position:absolute;top:12px;right:12px;bottom:12px;z-index:45;width:150px;display:flex;flex-direction:column;gap:6px;padding:10px;overflow-y:auto;border-radius:14px;background:rgba(255,255,255,.96);border:1px solid #cbd5e1;box-shadow:0 12px 32px -10px rgba(15,23,42,.35);transform:translateX(calc(100% + 16px));visibility:hidden;transition:transform .16s ease,visibility 0s linear .16s;max-height:max-content}
+    html.dark .tools-panel{background:rgba(15,23,42,.96);border-color:#334155}
+    .tools-panel.open{transform:none;visibility:visible;transition:transform .16s ease}
+    .tools-panel .tool-btn,.tools-panel .page-select{width:100%;text-align:right;flex:0 0 auto;min-height:34px;max-width:none}
+    .tools-sep{height:1px;background:rgba(148,163,184,.4);margin:2px 0;flex:0 0 auto}
+    #tools-toggle-btn.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
+    @media (prefers-reduced-motion:reduce){.tools-panel,.tools-panel.open{transition:none}}
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col select-none">
@@ -343,18 +350,6 @@
         <button id="add-child-btn" type="button" title="إضافة فرع مرتبط بالعنصر المحدد" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم" class="tool-btn subtle">↗ ربط</button>
         <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد" class="tool-btn danger">حذف</button>
-        <button id="undo-btn" type="button" title="تراجع (Ctrl+Z)" class="tool-btn subtle">↶</button>
-        <button id="redo-btn" type="button" title="إعادة (Ctrl+Y)" class="tool-btn subtle">↷</button>
-        <button id="search-btn" type="button" title="بحث في كل الصفحات (Ctrl+F)" class="tool-btn subtle">⌕ بحث</button>
-        <button id="fit-btn" type="button" title="عرض الخريطة كاملة في الشاشة" class="tool-btn subtle">⤢ ملاءمة</button>
-        <button id="quiz-btn" type="button" title="وضع الاختبار: إخفاء التفاصيل وكشفها بالضغط عليها" class="tool-btn subtle">🧠 اختبار</button>
-        <button id="random-btn" type="button" title="انتقل لمفهوم عشوائي لمراجعته" class="tool-btn subtle">🎲</button>
-        <button id="outline-btn" type="button" title="نسخ الخريطة كمخطط نصي Markdown" class="tool-btn subtle">☰ مخطط</button>
-        <button id="collapse-btn" type="button" title="طي أو فرد فروع المفهوم المحدد" class="tool-btn subtle">⊟ طي</button>
-        <button id="img-btn" type="button" title="إضافة صورة للمفهوم المحدد (اضغط مرة أخرى للإزالة)" class="tool-btn subtle">🖼 صورة</button>
-        <input id="node-img-input" type="file" accept="image/*" class="hidden" />
-        <select id="template-select" class="page-select" aria-label="قوالب طبية" title="إدراج قالب طبي جاهز"><option value="">📋 قالب</option><option value="disease">مرض</option><option value="drug">دواء</option><option value="symptom">مدخل لعَرَض</option><option value="lab">فحص مخبري</option></select>
-        <select id="export-select" class="page-select" aria-label="تصدير الخريطة" title="تصدير الصفحة الحالية"><option value="">⬇ تصدير</option><option value="png">صورة PNG</option><option value="pdf">PDF / طباعة</option></select>
       </div>
 
       <div class="toolbar-view" aria-label="العرض والإعدادات">
@@ -369,6 +364,7 @@
           <button id="zoom-in-btn" type="button" title="تكبير">＋</button>
           <button id="zoom-reset-btn" type="button" title="إرجاع الحجم إلى 100%">1:1</button>
         </div>
+        <button id="tools-toggle-btn" type="button" title="أدوات المذاكرة (Alt+T)" aria-label="أدوات المذاكرة" aria-expanded="false" class="tool-btn subtle">🧰 أدوات</button>
         <button id="zen-mode-btn" type="button" title="إخفاء القوائم والتركيز على الخريطة" aria-label="وضع التركيز" class="tool-icon">⛶</button>
         <button id="theme-toggle-btn" type="button" title="تبديل المظهر" aria-label="تبديل المظهر" class="tool-icon">◐</button>
       </div>
@@ -581,6 +577,24 @@
 
   </div>
 
+  <div id="tools-panel" class="tools-panel" aria-label="أدوات المذاكرة والتنظيم" aria-hidden="true">
+      <button id="undo-btn" type="button" title="تراجع (Ctrl+Z)" class="tool-btn subtle">↶</button>
+      <button id="redo-btn" type="button" title="إعادة (Ctrl+Y)" class="tool-btn subtle">↷</button>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <button id="search-btn" type="button" title="بحث في كل الصفحات (Ctrl+F)" class="tool-btn subtle">⌕ بحث</button>
+      <button id="fit-btn" type="button" title="عرض الخريطة كاملة في الشاشة" class="tool-btn subtle">⤢ ملاءمة</button>
+      <button id="collapse-btn" type="button" title="طي أو فرد فروع المفهوم المحدد" class="tool-btn subtle">⊟ طي</button>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <button id="quiz-btn" type="button" title="وضع الاختبار: إخفاء التفاصيل وكشفها بالضغط عليها" class="tool-btn subtle">🧠 اختبار</button>
+      <button id="random-btn" type="button" title="انتقل لمفهوم عشوائي لمراجعته" class="tool-btn subtle">🎲</button>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <button id="img-btn" type="button" title="إضافة صورة للمفهوم المحدد (اضغط مرة أخرى للإزالة)" class="tool-btn subtle">🖼 صورة</button>
+      <input id="node-img-input" type="file" accept="image/*" class="hidden" />
+      <select id="template-select" class="page-select" aria-label="قوالب طبية" title="إدراج قالب طبي جاهز"><option value="">📋 قالب</option><option value="disease">مرض</option><option value="drug">دواء</option><option value="symptom">مدخل لعَرَض</option><option value="lab">فحص مخبري</option></select>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <button id="outline-btn" type="button" title="نسخ الخريطة كمخطط نصي Markdown" class="tool-btn subtle">☰ مخطط</button>
+      <select id="export-select" class="page-select" aria-label="تصدير الخريطة" title="تصدير الصفحة الحالية"><option value="">⬇ تصدير</option><option value="png">صورة PNG</option><option value="pdf">PDF / طباعة</option></select>
+    </div>
   <div id="search-panel" class="hidden fixed z-50 top-16 left-1/2 -translate-x-1/2 w-[min(92vw,420px)] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl shadow-xl p-3" dir="rtl">
     <input id="search-input" type="search" placeholder="ابحث عن مفهوم في كل الصفحات…" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm outline-none" />
     <div id="search-results" class="mt-2 max-h-72 overflow-y-auto"></div>
@@ -2727,6 +2741,27 @@
       });
 
       renderNodes(); renderEdges();
+    })();
+  
+    // قائمة الأدوات الجانبية: لا تعيد رسم الخريطة، فقط تُظهر وتُخفي اللوحة
+    (function () {
+      const panel = document.getElementById('tools-panel'), btn = document.getElementById('tools-toggle-btn');
+      viewport.parentElement.appendChild(panel);
+      function setOpen(open) {
+        panel.classList.toggle('open', open); panel.setAttribute('aria-hidden', String(!open));
+        btn.classList.toggle('on', open); btn.setAttribute('aria-expanded', String(open));
+        try { localStorage.setItem('nexusmed_tools_open', open ? '1' : '0'); } catch (e) {}
+      }
+      btn.addEventListener('click', () => setOpen(!panel.classList.contains('open')));
+      panel.addEventListener('click', (e) => {
+        if (window.innerWidth < 700 && e.target.closest('button')) setOpen(false);
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey && e.code === 'KeyT') { e.preventDefault(); setOpen(!panel.classList.contains('open')); }
+        else if (e.key === 'Escape' && panel.classList.contains('open') && !/INPUT|TEXTAREA/.test(e.target.tagName)) setOpen(false);
+      });
+      let saved = null; try { saved = localStorage.getItem('nexusmed_tools_open'); } catch (e) {}
+      setOpen(saved === '1' && window.innerWidth >= 700);
     })();
   </script>
 </body>
