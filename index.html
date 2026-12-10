@@ -357,6 +357,57 @@
     .edge-opt.on{background:#0284c7;border-color:#0284c7;color:#fff}
     .edge-swatch{width:24px;height:24px;border-radius:999px;border:2px solid transparent}
     .edge-swatch.on{border-color:currentColor;box-shadow:0 0 0 2px #fff inset}
+    /* ===== شريط مرتب ===== */
+    .app-header{padding:5px 8px}
+    .toolbar-main{gap:5px}
+    .tool-btn,.tool-icon{min-height:32px}
+    .tool-icon{width:32px}
+    #bare-toggle-btn.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
+    @media (max-width:700px){
+      .app-header{padding:5px}
+      .toolbar-brand{flex:1 1 0;padding:0}
+      .toolbar-view{position:static;order:1;flex:0 0 auto;gap:4px}
+      .brand-name,#top-new-page-btn{display:none}
+      .page-select{min-width:0;max-width:none;flex:1}
+      .toolbar-primary{order:2;flex:1 1 100%;gap:4px;overflow-x:auto}
+      .toolbar-primary .tool-btn{padding:4px 6px;flex:1 0 auto!important}
+      #pages-sidebar{position:absolute;top:0;bottom:0;right:0;z-index:46;overflow-y:auto}
+    }
+    /* ===== وضع القراءة ===== */
+    #read-bar{display:none}
+    body.read-mode .app-header,body.read-mode #mobile-bottom-dock,body.read-mode #tools-panel{display:none!important}
+    body.read-mode #read-bar{display:flex;position:fixed;z-index:47;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);gap:3px;padding:5px;border-radius:14px;background:rgba(15,23,42,.92);color:#f1f5f9;direction:rtl;max-width:96vw;overflow-x:auto}
+    #read-bar button{border:0;background:transparent;color:inherit;min-width:32px;height:34px;border-radius:9px;font-size:14px;font-weight:700;flex:0 0 auto}
+    #read-bar button:hover,#read-bar button:focus-visible{background:#334155}
+    body.read-mode #pages-sidebar>section{display:none}
+    body.read-mode .mind-node,body.read-mode #edges-svg .edge-group{pointer-events:none}
+    body.read-mode.quiz-mode .mind-node{pointer-events:auto}
+    body.read-mode .node-action-bar,body.read-mode .resize-handle{display:none!important}
+    body.read-mode .node-text-editor{pointer-events:none}
+    /* ===== الربط والفهرس ===== */
+    .link-badge{position:absolute;top:-10px;left:-8px;background:#7c3aed;color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:1px 7px;pointer-events:auto;cursor:pointer;z-index:26}
+    .nx-sheet{position:fixed;inset:0;z-index:55;overflow-y:auto;padding:12px;background:#f1f5f9;color:#0f172a;touch-action:pan-y}
+    html.dark .nx-sheet{background:#090d16;color:#e2e8f0}
+    .nx-sheet.hidden{display:none}
+    .nx-wrap{max-width:640px;margin:0 auto}
+    .nx-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+    .nx-head h2{flex:1;font-weight:800;font-size:17px}
+    .nx-sheet input{width:100%;padding:9px 12px;border-radius:10px;border:1px solid #94a3b8;background:transparent;margin-bottom:10px}
+    .nx-card{border:1px solid rgba(148,163,184,.4);border-radius:12px;padding:8px 10px;margin-bottom:10px;background:rgba(148,163,184,.08)}
+    .nx-title{border:0;background:transparent;color:inherit;display:block;width:100%;text-align:right;font-weight:800;font-size:15px;padding:4px 0}
+    .nx-head .tool-btn,.nx-row .tool-btn{flex:0 0 auto}
+    .nx-row{border:0;background:transparent;color:inherit;display:flex;gap:6px;align-items:center;width:100%;text-align:right;padding:6px 4px;font-size:13px;border-radius:8px}
+    .nx-row:hover,.nx-row:focus-visible{background:rgba(56,189,248,.15)}
+    .nx-row .t{flex:1;overflow-wrap:anywhere}
+    .nx-row small{opacity:.65}
+    .nx-line{display:flex;align-items:center;gap:3px;min-height:38px;border-bottom:1px solid rgba(148,163,184,.18)}
+    .nx-name{border:0;background:transparent;color:inherit;flex:1;min-width:0;text-align:right;font-size:14px;padding:6px 4px;overflow-wrap:anywhere}
+    .nx-folder .nx-name{font-weight:800}
+    .nx-name.now{color:#0ea5e9;font-weight:700}
+    .nx-mini{border:0;background:rgba(148,163,184,.14);color:inherit;border-radius:8px;min-width:30px;height:30px;font-size:12px;flex:0 0 auto}
+    #pages-sidebar>div:first-child,#pages-list{display:none!important}
+    #pages-sidebar{overflow-y:auto}
+    .nx-hint{font-size:13px;opacity:.7;margin-bottom:8px}
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col select-none">
@@ -365,24 +416,21 @@
   <header class="app-header shrink-0 z-40 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 backdrop-blur">
     <div class="toolbar-main">
       <div class="toolbar-brand">
-        <button id="toggle-sidebar-btn" type="button" title="الصفحات والقاموس" aria-label="الصفحات والقاموس" class="tool-icon">☰</button>
+        <button id="toggle-sidebar-btn" type="button" title="البيانات والقاموس" aria-label="البيانات والقاموس" class="tool-icon">☰</button>
         <span class="brand-name">NexusMed</span>
         <select id="top-page-select" aria-label="اختيار الصفحة" class="page-select"></select>
+        <button id="rename-topic-btn" type="button" class="tool-icon" title="تعديل عنوان الموضوع" aria-label="تعديل عنوان الموضوع">✎</button>
         <button id="top-new-page-btn" type="button" title="إنشاء صفحة لموضوع جديد" class="tool-btn subtle">+ موضوع</button>
       </div>
 
       <div class="toolbar-primary" aria-label="أدوات بناء الخريطة">
-        <button id="add-rect-btn" type="button" title="إضافة مفهوم (N، أو دبل كليك في مكان فاضي)" class="tool-btn primary">＋ مفهوم</button>
+        <button id="add-rect-btn" type="button" title="إضافة مفهوم (N، أو دبل كليك في مكان فاضي)" class="tool-btn primary">＋مفهوم</button>
         <button id="add-circle-btn" type="button" title="إضافة فكرة محورية (H)" class="tool-btn violet">◎ محور</button>
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
-        <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد (Delete)" class="tool-btn danger">حذف</button>
-      </div>
-
-      <div class="toolbar-bare" aria-label="إضافة بدون شكل">
-        <button id="add-bare-hub-btn" type="button" class="tool-btn" title="محور مكتوب بدون دائرة">◎ محور بدون شكل</button>
-        <button id="add-bare-btn" type="button" class="tool-btn" title="مفهوم مكتوب بدون مستطيل">＋ مفهوم بدون شكل</button>
-        <button id="add-bare-child-btn" type="button" class="tool-btn" title="فرع مكتوب بدون شكل من العنصر المحدد">↳ فرع بدون شكل</button>
+        <button id="link-btn" type="button" class="tool-btn subtle" title="ربط العنصر المحدد بمعلومة في صفحة تانية" aria-label="ربط بين الصفحات">🔗</button>
+        <button id="bare-toggle-btn" type="button" class="tool-btn subtle" title="وضع بدون شكل: الإضافة الجاية تكون كتابة فقط" aria-pressed="false">Aa</button>
+        <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد (Delete)" class="tool-btn danger" aria-label="حذف">🗑</button>
       </div>
 
       <div class="toolbar-view" aria-label="العرض والإعدادات">
@@ -393,8 +441,10 @@
           <button id="zoom-reset-btn" type="button" title="إرجاع الحجم إلى 100%">1:1</button>
           <button id="fit-btn" type="button" title="عرض الخريطة كاملة (Alt+F)" aria-label="ملاءمة الخريطة للشاشة">⤢</button>
         </div>
+        <button id="index-btn" type="button" class="tool-icon" title="فهرس المواضيع" aria-label="فهرس المواضيع">📚</button>
+        <button id="read-mode-btn" type="button" class="tool-icon" title="وضع القراءة" aria-label="وضع القراءة">📖</button>
         <button id="tools-toggle-btn" type="button" title="أدوات المذاكرة (Alt+T)" aria-label="أدوات المذاكرة" aria-expanded="false" class="tool-btn subtle">🧰 أدوات</button>
-        <button id="zen-mode-btn" type="button" title="إخفاء القوائم والتركيز على الخريطة" aria-label="وضع التركيز" class="tool-icon">⛶</button>
+        <button id="zen-mode-btn" hidden type="button" title="إخفاء القوائم والتركيز على الخريطة" aria-label="وضع التركيز" class="tool-icon">⛶</button>
         <button id="theme-toggle-btn" type="button" title="تبديل المظهر" aria-label="تبديل المظهر" class="tool-icon">◐</button>
       </div>
     </div>
@@ -896,12 +946,14 @@
       }
       const pages = parsed.pages.map((p, idx) => ({
         id: typeof p.id === 'string' && p.id ? p.id : uid('page'),
+        folder: typeof p.folder === 'string' ? p.folder : '',
         title: typeof p.title === 'string' && p.title.trim() ? p.title.trim() : `صفحة ${idx + 1}`,
         viewport: normalizeViewportObj(p.viewport),
         nodes: Array.isArray(p.nodes)
           ? p.nodes.map((n) => ({
               id: typeof n.id === 'string' && n.id ? n.id : uid('node'),
               shape: n.shape === 'circle' ? 'circle' : 'rect',
+              lk: typeof n.lk === 'string' ? n.lk : undefined,
               bare: !!n.bare,
               sub: typeof n.sub === 'boolean' ? n.sub : undefined,
               x: Number.isFinite(n.x) ? n.x : 0,
@@ -935,7 +987,8 @@
       }));
 
       const activePageId = pages.some((p) => p.id === parsed.activePageId) ? parsed.activePageId : pages[0].id;
-      return { activePageId, pages };
+      const folders = Array.isArray(parsed.folders) ? parsed.folders.filter((f) => typeof f === 'string' && f) : [];
+      return { activePageId, pages, folders };
     }
 
     function loadWorkspace() {
@@ -998,7 +1051,7 @@
 
         const savedZen = localStorage.getItem(ZEN_STORAGE_KEY);
         if (savedZen === 'true') {
-          document.body.classList.add('zen-mode');
+          // وضع القراءة حل محل وضع التركيز
         }
       } catch (err) {
         document.documentElement.classList.add('dark');
@@ -1283,7 +1336,23 @@
     function spawnNodeInVisibleCenter(shape = 'rect', initialText = '', opts = {}) {
       const center = getVisibleViewportCenterWorld();
       const jitter = ((getActivePage().nodes.length % 5) - 2) * 14;
-      return spawnNodeAtWorldCenter(center.x + jitter, center.y + jitter, shape, initialText, true, opts);
+      const [w, h] = nodeSize(shape, !!opts.sub, !!opts.bare);
+      const x = center.x + jitter;
+      let y = center.y + jitter;
+      for (let i = 0; i < 40; i++) {
+        const hit = getActivePage().nodes.find((n) => Math.abs(n.x + n.w / 2 - x) < (n.w + w) / 2 && Math.abs(n.y + n.h / 2 - y) < (n.h + h) / 2);
+        if (!hit) break;
+        y = hit.y + hit.h + h / 2 + 20;
+      }
+      const node = spawnNodeAtWorldCenter(x, y, shape, initialText, true, opts);
+      // لو نزل خارج الشاشة، حرّك العرض ليه
+      if (node && Math.abs(y - center.y) > 100) {
+        const vp = getActivePage().viewport;
+        vp.panY -= (y - center.y) * vp.zoom;
+        applyViewportTransform();
+        saveWorkspace();
+      }
+      return node;
     }
 
     function deleteSelectedItem() {
@@ -1358,7 +1427,7 @@
             spawnGuard.suppressNextDblClick = false;
           }, 450);
           const worldPt = clientToWorld(e.clientX, e.clientY);
-          spawnNodeAtWorldCenter(worldPt.x, worldPt.y, 'rect', '', true);
+          spawnNodeAtWorldCenter(worldPt.x, worldPt.y, 'rect', '', true, { bare: bareMode });
           return;
         }
         lastTapTime = now;
@@ -1462,7 +1531,7 @@
       if (!isEmptyCanvasTarget(e.target)) return;
       if (spawnGuard.suppressNextDblClick || e.pointerType === 'touch') return;
       const worldPt = clientToWorld(e.clientX, e.clientY);
-      spawnNodeAtWorldCenter(worldPt.x, worldPt.y, 'rect', '', true);
+      spawnNodeAtWorldCenter(worldPt.x, worldPt.y, 'rect', '', true, { bare: bareMode });
     });
 
     // RAF-coalesced wheel zoom anchored around exact cursor world point
@@ -1535,6 +1604,9 @@
     }
 
     // Chained child node + arrow creation on Alt+Enter or Ctrl/Cmd+Enter
+    let bareMode = false;
+    let renameTopic = () => {};
+    let $openIndex = () => {};
     const branchAnchor = { id: null, lastChild: null };
 
     function spawnChainedChildNode(parentNode, bare = !!parentNode.bare) {
@@ -1814,6 +1886,7 @@
           }
 
           selectNode(node.id);
+          if (document.body.classList.contains('read-mode')) return;
           dragState = {
             active: true,
             nodeId: node.id,
@@ -1995,7 +2068,10 @@
             : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300'
         }`;
 
-        item.addEventListener('click', () => switchToPage(page.id));
+        item.addEventListener('click', () => {
+          switchToPage(page.id);
+          if (window.innerWidth < 700) pagesSidebar.classList.add('hidden');
+        });
 
         const titleSpan = document.createElement('span');
         titleSpan.className = 'text-xs font-bold truncate flex-1';
@@ -2012,12 +2088,7 @@
         renameBtn.textContent = '✎';
         renameBtn.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          const nextTitle = prompt('اسم الصفحة:', page.title);
-          if (nextTitle !== null && nextTitle.trim()) {
-            page.title = nextTitle.trim();
-            saveWorkspace();
-            renderPagesList();
-          }
+          renameTopic(page);
         });
         actions.appendChild(renameBtn);
 
@@ -2029,6 +2100,7 @@
           delBtn.textContent = '🗑';
           delBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
+            if (!confirm(`حذف الموضوع "${title}" بكل محتواه؟`)) return;
             workspace.pages = workspace.pages.filter((p) => p.id !== page.id);
             if (workspace.activePageId === page.id) {
               workspace.activePageId = workspace.pages[0].id;
@@ -2050,7 +2122,8 @@
     }
 
     topPageSelect.addEventListener('change', (e) => {
-      if (e.target.value) switchToPage(e.target.value);
+      if (e.target.value === '__index__') { e.target.value = workspace.activePageId; $openIndex(); }
+      else if (e.target.value) switchToPage(e.target.value);
     });
 
     // Live English Internal Medicine & Medication Autocomplete Engine
@@ -2378,18 +2451,11 @@
     document.getElementById('top-new-page-btn').addEventListener('click', createNewPage);
 
     document.getElementById('add-rect-btn').addEventListener('click', () => {
-      spawnNodeInVisibleCenter('rect', '');
+      spawnNodeInVisibleCenter('rect', '', { bare: bareMode });
     });
 
     document.getElementById('add-circle-btn').addEventListener('click', () => {
-      spawnNodeInVisibleCenter('circle', '', { sub: false });
-    });
-
-    document.getElementById('add-bare-btn').addEventListener('click', () => {
-      spawnNodeInVisibleCenter('rect', '', { bare: true });
-    });
-    document.getElementById('add-bare-hub-btn').addEventListener('click', () => {
-      spawnNodeInVisibleCenter('circle', '', { bare: true, sub: false });
+      spawnNodeInVisibleCenter('circle', '', { bare: bareMode, sub: false });
     });
 
     function addChildFromSelection(bare) {
@@ -2408,8 +2474,7 @@
       branchAnchor.lastChild = useAnchor ? selectedNodeId : null;
     }
     // ضغطة الزر = فرع بشكل. اختصار Tab (ضغطة برمجية) يتبع شكل العنصر الأب
-    document.getElementById('add-child-btn').addEventListener('click', (e) => addChildFromSelection(e.isTrusted ? false : undefined));
-    document.getElementById('add-bare-child-btn').addEventListener('click', () => addChildFromSelection(true));
+    document.getElementById('add-child-btn').addEventListener('click', (e) => addChildFromSelection(e.isTrusted ? bareMode : undefined));
     nodesLayer.addEventListener('pointerdown', (e) => {
       const el = e.target.closest('.mind-node');
       if (el) { branchAnchor.id = el.dataset.nodeId; branchAnchor.lastChild = null; }
@@ -3098,6 +3163,380 @@
       document.getElementById('reverse-edge-btn').addEventListener('click', () => apply((ed) => { [ed.from, ed.to] = [ed.to, ed.from]; }));
       const baseOpen = openEdgeModal;
       openEdgeModal = function (id) { baseOpen(id); syncUI(); };
+    })();
+  </script>
+
+  <script>
+    // ===== وضع القراءة، الفهرس، الربط بين الصفحات =====
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const body = document.body, side = $('pages-sidebar');
+      const reading = () => body.classList.contains('read-mode');
+      const refresh = () => { renderNodes(); renderEdges(); saveWorkspace(); };
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
+      const label = (n) => (n.text || '').replace(/\s+/g, ' ').trim() || '(فارغ)';
+      if (window.innerWidth < 700) side.classList.add('hidden');
+
+      $('bare-toggle-btn').addEventListener('click', (e) => {
+        bareMode = !bareMode;
+        e.currentTarget.classList.toggle('on', bareMode);
+        e.currentTarget.setAttribute('aria-pressed', String(bareMode));
+        showToast(bareMode ? 'الإضافة الآن بدون شكل' : 'الإضافة الآن بشكل');
+      });
+
+      // ---- وضع القراءة ----
+      const bar = el('div'); bar.id = 'read-bar';
+      [['📚', 'المواضيع', () => openIndex()],
+       ['⌕', 'بحث', () => $('search-btn').click()],
+       ['◐', 'ليلي / نهاري', () => $('theme-toggle-btn').click()],
+       ['−', 'تصغير', () => $('zoom-out-btn').click()],
+       ['＋', 'تكبير', () => $('zoom-in-btn').click()],
+       ['⤢', 'الخريطة كاملة', () => $('fit-btn').click()],
+       ['🧠', 'اختبار', () => $('quiz-btn').click()],
+       ['✎', 'وضع التحرير', () => setRead(false)]
+      ].forEach(([t, title, fn]) => { const b = el('button', '', t); b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); bar.appendChild(b); });
+      body.appendChild(bar);
+
+      function setRead(on) {
+        if (document.activeElement) document.activeElement.blur();
+        setConnectMode(false);
+        body.classList.toggle('read-mode', on);
+        if (on) { side.classList.add('hidden'); selectedEdgeId = null; selectNode(null); }
+        else if (body.classList.contains('quiz-mode')) $('quiz-btn').click();
+        try {
+          if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+          else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        } catch (e) {}
+        renderNodes(); renderEdges();
+        if (on) setTimeout(() => $('fit-btn').click(), 300);
+        if (on) showToast('وضع القراءة: للتعديل اضغط ✎');
+      }
+      $('read-mode-btn').addEventListener('click', () => setRead(true));
+      // منع اختصارات التعديل أثناء القراءة
+      window.addEventListener('keydown', (e) => {
+        if (!reading() || /INPUT|SELECT/.test(e.target.tagName)) return;
+        if (/^(Delete|Backspace|Tab)$/.test(e.key) || /^Key[NHLZY]$/.test(e.code)) e.stopImmediatePropagation();
+      }, true);
+
+      // ---- نافذة عامة ----
+      const sheet = el('div', 'nx-sheet hidden'); sheet.dir = 'rtl'; body.appendChild(sheet);
+      const close = () => sheet.classList.add('hidden');
+      function openSheet(title, placeholder, draw) {
+        sheet.innerHTML = '';
+        const wrap = el('div', 'nx-wrap'), head = el('div', 'nx-head'), list = el('div');
+        const x = el('button', 'tool-btn subtle', 'إغلاق'); x.addEventListener('click', close);
+        head.append(el('h2', '', title), x); wrap.appendChild(head);
+        let q = '';
+        if (placeholder) {
+          const input = el('input'); input.type = 'search'; input.placeholder = placeholder;
+          input.addEventListener('input', () => { q = input.value.trim().toLowerCase(); run(); });
+          wrap.appendChild(input);
+        }
+        const run = () => { list.innerHTML = ''; draw(list, q, run); };
+        wrap.appendChild(list); sheet.appendChild(wrap); sheet.classList.remove('hidden'); run();
+      }
+      function row(text, note, fn, depth) {
+        const b = el('button', 'nx-row');
+        b.style.paddingRight = `${4 + (depth || 0) * 18}px`;
+        b.appendChild(el('span', 't', text)); if (note) b.appendChild(el('small', '', note));
+        b.addEventListener('click', fn); return b;
+      }
+      function jump(page, node) {
+        close();
+        // فرد أي فروع مطوية عشان العنصر يظهر
+        const seen = new Set([node.id]), stack = [node.id];
+        while (stack.length) {
+          const id = stack.pop();
+          page.edges.filter((e) => e.to === id && !seen.has(e.from)).forEach((e) => {
+            const parent = page.nodes.find((n) => n.id === e.from);
+            if (parent) { parent.collapsed = false; seen.add(parent.id); stack.push(parent.id); }
+          });
+        }
+        if (workspace.activePageId !== page.id) switchToPage(page.id);
+        const rect = viewport.getBoundingClientRect(), vp = normalizeViewportObj(page.viewport);
+        vp.panX = rect.width / 2 - (node.x + node.w / 2) * vp.zoom;
+        vp.panY = rect.height / 2 - (node.y + node.h / 2) * vp.zoom;
+        page.viewport = vp; applyViewportTransform(); renderNodes(); renderEdges();
+        selectNode(node.id); saveWorkspace();
+      }
+
+      // ---- تعديل عنوان الموضوع ----
+      renameTopic = function (page, done) {
+        openSheet('✎ عنوان الموضوع', '', (list) => {
+          const input = el('input'); input.value = page.title || ''; input.dir = 'auto'; input.maxLength = 80;
+          const save = el('button', 'tool-btn primary', 'حفظ');
+          const commit = () => {
+            const title = input.value.trim();
+            if (!title) { showToast('اكتب عنواناً'); return; }
+            page.title = title; saveWorkspace(); renderPagesList(); close();
+            if (done) done();
+          };
+          save.addEventListener('click', commit);
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
+          list.append(input, save);
+          input.focus(); input.select();
+        });
+      };
+      $('rename-topic-btn').addEventListener('click', () => renameTopic(getActivePage()));
+
+      // ---- الربط بين الصفحات ----
+      const members = (lk) => lk ? workspace.pages.flatMap((p) => p.nodes.filter((n) => n.lk === lk).map((n) => ({ p, n }))) : [];
+      function openLinks(node, adding) {
+        const home = getActivePage();
+        openSheet(`${adding ? 'ربط جديد' : 'المربوط مع'}: ${label(node).slice(0, 40)}`, adding ? 'ابحث في الصفحات التانية…' : '', (list, q, redraw) => {
+          const linked = members(node.lk).filter((m) => m.n !== node);
+          if (!adding && !linked.length) list.appendChild(el('p', '', 'ما في عناصر مربوطة.'));
+          if (!adding && linked.length) {
+            const card = el('div', 'nx-card'); 
+            linked.forEach(({ p, n }) => {
+              const line = el('div', 'nx-row'); line.appendChild(row(label(n), p.title, () => jump(p, n)));
+              if (!reading()) {
+                const off = el('button', 'tool-btn danger', 'فك');
+                off.addEventListener('click', () => { delete n.lk; if (members(node.lk).length < 2) delete node.lk; refresh(); redraw(); });
+                line.appendChild(off);
+              }
+              card.appendChild(line);
+            });
+            list.appendChild(card);
+          }
+          if (!adding) return;
+          workspace.pages.filter((p) => p !== home).forEach((p) => {
+            const items = p.nodes.filter((n) => (!node.lk || n.lk !== node.lk) && `${p.title} ${n.text}`.toLowerCase().includes(q) && n.text.trim());
+            if (!items.length) return;
+            const card = el('div', 'nx-card'); card.appendChild(el('div', 'nx-title', p.title));
+            items.forEach((n) => card.appendChild(row(label(n), '＋ ربط', () => {
+              const group = node.lk || n.lk || uid('lk'), old = n.lk;
+              // لو الطرف التاني عنده مجموعة، تندمج المجموعتين
+              if (old && old !== group) members(old).forEach((m) => { m.n.lk = group; });
+              node.lk = n.lk = group; refresh(); redraw();
+            })));
+            list.appendChild(card);
+          });
+          if (!list.children.length) list.appendChild(el('p', '', 'ما في عناصر مكتوبة في صفحات تانية للربط.'));
+        });
+      }
+      $('link-btn').addEventListener('click', () => {
+        const n = getActivePage().nodes.find((x) => x.id === selectedNodeId);
+        if (!n) { showToast('حدد عنصراً أولاً ثم اضغط 🔗'); return; }
+        openLinks(n, true);
+      });
+      const baseRender = renderNodes;
+      renderNodes = function () {
+        baseRender();
+        getActivePage().nodes.forEach((n) => {
+          const count = members(n.lk).length - 1;
+          const box = count > 0 && nodesLayer.querySelector(`[data-node-id="${n.id}"]`);
+          if (!box) return;
+          const badge = el('button', 'link-badge', `🔗${count}`);
+          badge.addEventListener('pointerdown', (e) => e.stopPropagation());
+          badge.addEventListener('click', (e) => { e.stopPropagation(); openLinks(n); });
+          box.appendChild(badge);
+        });
+        if (reading()) nodesLayer.querySelectorAll('textarea').forEach((t) => { t.readOnly = true; t.tabIndex = -1; t.placeholder = ''; });
+      };
+
+      // ---- الفهرس: أقسام متداخلة بأي عدد طبقات ----
+      // القسم مسار نصي مثل "فارما/أدوية القلب"
+      const opened = new Set(), openedTopics = new Set();
+      const parentOf = (f) => f.split('/').slice(0, -1).join('/');
+      const nameOf = (f) => f.split('/').pop();
+      const crumbs = (f) => f.split('/').join(' ‹ ');
+      const topicTitle = (p) => p.title || 'بدون عنوان';
+      function allFolders() {
+        const set = new Set();
+        [...(workspace.folders || []), ...workspace.pages.map((p) => p.folder)].filter(Boolean).forEach((f) => {
+          const parts = f.split('/');
+          parts.forEach((_, i) => set.add(parts.slice(0, i + 1).join('/')));
+        });
+        return [...set].sort((a, b) => a.localeCompare(b, 'ar'));
+      }
+      const reveal = (f) => { while (f) { opened.add(f); f = parentOf(f); } };
+      // نقل أو إعادة تسمية قسم بكل ما بداخله
+      function repath(from, to) {
+        const fix = (f) => f === from ? to : f && f.startsWith(from + '/') ? (to ? to + '/' : '') + f.slice(from.length + 1) : f;
+        const list = allFolders();
+        workspace.pages.forEach((p) => { p.folder = fix(p.folder || ''); });
+        workspace.folders = [...new Set(list.map(fix).filter(Boolean))];
+        reveal(to); saveWorkspace(); renderPagesList();
+      }
+      function askName(title, value, done) {
+        openSheet(title, '', (list) => {
+          const input = el('input'); input.value = value; input.dir = 'auto'; input.maxLength = 60;
+          const save = el('button', 'tool-btn primary', 'حفظ');
+          const commit = () => {
+            const v = input.value.replace(/\//g, '-').trim();
+            if (!v) { showToast('اكتب اسماً'); return; }
+            done(v); openIndex();
+          };
+          save.addEventListener('click', commit);
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
+          list.append(input, save); input.focus(); input.select();
+        });
+      }
+      function askDelete(message, done) {
+        openSheet('تأكيد الحذف', '', (list) => {
+          const yes = el('button', 'tool-btn danger', 'نعم، احذف'), no = el('button', 'tool-btn subtle', 'تراجع');
+          yes.addEventListener('click', () => { done(); openIndex(); });
+          no.addEventListener('click', openIndex);
+          const actions = el('div', 'nx-head'); actions.append(yes, no);
+          list.append(el('p', 'nx-hint', message), actions);
+        });
+      }
+      function deleteTopic(page) {
+        const folder = page.folder || '';
+        // لا بد من موضوع واحد على الأقل: لو دا الأخير ننشئ واحد فاضي
+        if (workspace.pages.length === 1) { $('new-page-btn').click(); }
+        workspace.pages = workspace.pages.filter((p) => p.id !== page.id);
+        if (folder) workspace.folders = [...new Set([...(workspace.folders || []), folder])];
+        if (workspace.activePageId === page.id || !workspace.pages.some((p) => p.id === workspace.activePageId)) {
+          const next = workspace.pages.find((p) => (p.folder || '') === folder) || workspace.pages[0];
+          switchToPage(next.id);
+        }
+        saveWorkspace(); renderPagesList(); renderNodes(); renderEdges();
+        showToast('تم الحذف (للاسترجاع: أدوات ثم ↶)');
+      }
+      function pickFolder(title, exclude, done) {
+        openSheet(title, 'ابحث عن قسم…', (list, q) => {
+          ['', ...allFolders()].filter((f) => !exclude(f) && f.toLowerCase().includes(q)).forEach((f) => {
+            list.appendChild(row(f ? `📁 ${crumbs(f)}` : '— خارج الأقسام (المستوى الأول)', '', () => { done(f); openIndex(); }));
+          });
+        });
+      }
+      const newFolder = (parent) => askName(parent ? `قسم جديد داخل ${nameOf(parent)}` : 'قسم جديد', '', (v) => {
+        const f = parent ? `${parent}/${v}` : v;
+        workspace.folders = [...new Set([...(workspace.folders || []), f])];
+        reveal(f); saveWorkspace();
+      });
+      function newTopic(folder) {
+        $('new-page-btn').click();
+        const page = getActivePage();
+        page.folder = folder; reveal(folder); saveWorkspace(); renderPagesList();
+        renameTopic(page, openIndex);
+      }
+      const mini = (text, title, fn) => { const b = el('button', 'nx-mini', text); b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; };
+
+      function infoRows(box, p, q, depthBase) {
+        const byId = new Map(p.nodes.map((n) => [n.id, n])), seen = new Set();
+        const hasParent = new Set(p.edges.filter((e) => byId.has(e.from)).map((e) => e.to));
+        const walk = (n, depth) => {
+          if (seen.has(n.id)) return; seen.add(n.id);
+          if (n.text.trim() && n.text.toLowerCase().includes(q)) {
+            box.appendChild(row(`${depth ? '↳' : '◉'} ${label(n)}`, members(n.lk).length > 1 ? '🔗' : '', () => jump(p, n), depthBase + Math.min(depth, 4)));
+          }
+          p.edges.filter((e) => e.from === n.id && byId.has(e.to)).forEach((e) => walk(byId.get(e.to), depth + 1));
+        };
+        p.nodes.filter((n) => !hasParent.has(n.id)).forEach((n) => walk(n, 0));
+        p.nodes.forEach((n) => walk(n, 0));
+      }
+      function topicLine(p, depth, redraw) {
+        const line = el('div', 'nx-line'); line.style.paddingRight = `${depth * 14}px`;
+        const open = openedTopics.has(p.id);
+        line.appendChild(mini(open ? '▾' : '▸', 'عرض محتوى الموضوع', () => { open ? openedTopics.delete(p.id) : openedTopics.add(p.id); redraw(); }));
+        const name = el('button', `nx-name${p.id === workspace.activePageId ? ' now' : ''}`, `📄 ${topicTitle(p)}`);
+        name.addEventListener('click', () => { close(); switchToPage(p.id); });
+        line.appendChild(name);
+        if (!reading()) line.append(
+          mini('🗑', 'حذف الموضوع', () => askDelete(`حذف الموضوع "${topicTitle(p)}" بكل محتواه؟`, () => deleteTopic(p))),
+          mini('✎', 'تعديل العنوان', () => renameTopic(p, openIndex)),
+          mini('📂', 'نقل لقسم آخر', () => pickFolder(`نقل: ${topicTitle(p)}`, (f) => f === (p.folder || ''), (f) => { p.folder = f; reveal(f); saveWorkspace(); renderPagesList(); })));
+        return line;
+      }
+      function drawTree(list, parent, depth, redraw) {
+        const folders = allFolders();
+        folders.filter((f) => parentOf(f) === parent).forEach((f) => {
+          const open = opened.has(f);
+          const count = workspace.pages.filter((p) => p.folder === f || (p.folder || '').startsWith(f + '/')).length;
+          const line = el('div', 'nx-line nx-folder'); line.style.paddingRight = `${depth * 14}px`;
+          const name = el('button', 'nx-name', `${open ? '▾' : '▸'} 📁 ${nameOf(f)} (${count})`);
+          name.setAttribute('aria-expanded', String(open));
+          name.addEventListener('click', () => { open ? opened.delete(f) : opened.add(f); redraw(); });
+          line.appendChild(name);
+          if (!reading()) line.append(
+            mini('＋📄', 'موضوع جديد هنا', () => newTopic(f)),
+            mini('＋📁', 'قسم داخلي', () => newFolder(f)),
+            mini('⋯', 'خيارات القسم', () => folderMenu(f)));
+          list.appendChild(line);
+          if (open) drawTree(list, f, depth + 1, redraw);
+        });
+        workspace.pages.filter((p) => (p.folder || '') === parent).forEach((p) => {
+          list.appendChild(topicLine(p, depth, redraw));
+          if (openedTopics.has(p.id)) infoRows(list, p, '', depth + 1);
+        });
+      }
+      function folderMenu(f) {
+        openSheet(`📁 ${crumbs(f)}`, '', (list) => {
+          list.append(
+            row('✎ تغيير اسم القسم', '', () => askName('اسم القسم', nameOf(f), (v) => repath(f, parentOf(f) ? `${parentOf(f)}/${v}` : v))),
+            row('📂 نقل القسم لمكان آخر', '', () => pickFolder(`نقل القسم: ${nameOf(f)}`, (t) => t === f || t.startsWith(f + '/') || t === parentOf(f), (t) => repath(f, t ? `${t}/${nameOf(f)}` : nameOf(f)))),
+            row('🗑 حذف القسم (المواضيع لا تُحذف)', '', () => {
+              askDelete(`حذف القسم "${nameOf(f)}"؟ المواضيع لا تُحذف، بتنتقل للمستوى الأعلى.`, () => {
+              const up = parentOf(f);
+              // المحتوى يطلع مستوى واحد
+              const move = (x) => x === f ? up : x.startsWith(f + '/') ? (up ? up + '/' : '') + x.slice(f.length + 1) : x;
+              const rest = allFolders().filter((x) => x !== f);
+              workspace.pages.forEach((p) => { p.folder = move(p.folder || ''); });
+              workspace.folders = [...new Set(rest.map(move).filter(Boolean))];
+              saveWorkspace(); renderPagesList();
+              });
+            }));
+        });
+      }
+      function openIndex() {
+        const top = sheet.scrollTop;
+        reveal(getActivePage().folder);
+        openSheet('📚 فهرس المواضيع', 'ابحث عن قسم أو موضوع أو معلومة…', (list, q, redraw) => {
+          if (q) {
+            // نتائج البحث مع مسار كل موضوع
+            workspace.pages.forEach((p) => {
+              const hit = `${p.folder || ''} ${topicTitle(p)}`.toLowerCase().includes(q);
+              const card = el('div', 'nx-card');
+              if (p.folder) card.appendChild(el('small', '', crumbs(p.folder)));
+              card.appendChild(row(`📄 ${topicTitle(p)}`, '', () => { close(); switchToPage(p.id); }));
+              const before = card.children.length;
+              infoRows(card, p, q, 1);
+              if (hit || card.children.length > before) list.appendChild(card);
+            });
+            if (!list.children.length) list.appendChild(el('p', '', 'ما في نتيجة.'));
+            return;
+          }
+          if (!reading()) {
+            const actions = el('div', 'nx-head');
+            const addFolder = el('button', 'tool-btn violet', '＋ قسم');
+            addFolder.addEventListener('click', () => newFolder(''));
+            const addTopic = el('button', 'tool-btn primary', '＋ موضوع');
+            addTopic.addEventListener('click', () => newTopic(''));
+            actions.append(addFolder, addTopic); list.appendChild(actions);
+            if (!allFolders().length) list.appendChild(el('p', 'nx-hint', 'ابدأ بقسم رئيسي مثل "فارما"، وبعدها أضف داخله أقساماً ومواضيع.'));
+          }
+          drawTree(list, '', 0, redraw);
+        });
+        sheet.scrollTop = top;
+      }
+      // قائمة المواضيع العلوية مجمعة حسب القسم
+      const baseList = renderPagesList;
+      renderPagesList = function () {
+        baseList();
+        const select = $('top-page-select'), options = new Map([...select.options].map((o) => [o.value, o]));
+        select.innerHTML = '';
+        // القائمة تعرض مواضيع القسم الحالي (وأقسامه الداخلية) فقط
+        const here = getActivePage().folder || '';
+        const inside = (f) => f === here || (here && f.startsWith(here + '/'));
+        ['', ...allFolders()].filter(inside).forEach((f) => {
+          const pages = workspace.pages.filter((p) => (p.folder || '') === f);
+          if (!pages.length) return;
+          const box = f ? select.appendChild(el('optgroup')) : select;
+          if (f) box.label = crumbs(f);
+          pages.forEach((p) => box.appendChild(options.get(p.id)));
+        });
+        const more = el('option', '', '📚 كل الأقسام…'); more.value = '__index__';
+        select.appendChild(more);
+        select.value = workspace.activePageId;
+      };
+      renderPagesList();
+      $('index-btn').addEventListener('click', openIndex);
+      $openIndex = openIndex;
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+      renderNodes();
     })();
   </script>
 </body>
