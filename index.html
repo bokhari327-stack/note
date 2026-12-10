@@ -417,6 +417,8 @@
     .mind-node.note.selected{box-shadow:0 0 0 3px #38bdf8}
     .mind-node.note .node-text-editor{color:#1f2937!important;caret-color:#1f2937;width:100%!important;height:100%!important;max-height:none!important;text-align:start;line-height:24px;overflow-y:auto}
     .mind-node.note textarea::placeholder{color:#78716c}
+    #autocomplete-popup{z-index:60}
+    .nx-multi{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #94a3b8;background:transparent;color:inherit;margin-bottom:10px;font-size:16px;line-height:1.7;resize:vertical}
     .nx-hint{font-size:13px;opacity:.7;margin-bottom:8px}
   </style>
 </head>
@@ -967,6 +969,7 @@
               lk: typeof n.lk === 'string' ? n.lk : undefined,
               bare: !!n.bare,
               note: !!n.note,
+              manual: !!n.manual,
               sub: typeof n.sub === 'boolean' ? n.sub : undefined,
               x: Number.isFinite(n.x) ? n.x : 0,
               y: Number.isFinite(n.y) ? n.y : 0,
@@ -1247,6 +1250,7 @@
         node.w = size;
         node.h = size;
       } else {
+        node.manual = true;
         node.w = Math.max(RECT_MIN_W, Math.round(resizeState.startW + dw));
         node.h = Math.max(RECT_MIN_H, Math.round(resizeState.startH + dh));
       }
@@ -1622,6 +1626,7 @@
     let bareMode = false;
     let renameTopic = () => {};
     let $openIndex = () => {};
+    let openMultiBranch = () => {};
     const branchAnchor = { id: null, lastChild: null };
 
     function spawnChainedChildNode(parentNode, bare = !!parentNode.bare) {
@@ -1720,6 +1725,13 @@
           saveWorkspace();
         });
         if (!node.note) actionBar.appendChild(bareBtn);
+
+        const manyBtn = document.createElement('button');
+        manyBtn.type = 'button';
+        manyBtn.className = switchShapeBtn.className;
+        manyBtn.textContent = '≡ فروع متعددة';
+        manyBtn.addEventListener('click', (ev) => { ev.stopPropagation(); openMultiBranch(node); });
+        actionBar.appendChild(manyBtn);
 
         COLOR_PALETTES.forEach((c) => {
           const dot = document.createElement('button');
@@ -3104,6 +3116,7 @@
           if (!ws) { setStatus('⚠️', 'بيانات تالفة'); return; }
           localStorage.setItem(BACKUP_STORAGE_KEY, JSON.stringify(makePortableBackup()));
           workspace = ws;
+          lastContent = contentKey();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
           if (Array.isArray(row.data.dict) && row.data.dict.length) { customDictionary = row.data.dict; baseDict(customDictionary); }
           localStorage.setItem(LU, String(remoteT));
@@ -3111,7 +3124,18 @@
         } else if (localT > remoteT + 1000) push();
         else setStatus('✅', 'متزامن');
       }
-      function schedule() {
+      // التنقل والتكبير والاختبار والاختيار العشوائي والطي أشياء محلية: لا ترفع
+      const contentKey = () => JSON.stringify([
+        workspace.pages.map(({ viewport, nodes, ...page }) => ({ ...page, nodes: nodes.map(({ collapsed, w, h, ...n }) => (n.manual || n.img ? { ...n, w, h } : n)) })),
+        workspace.folders || []
+      ]);
+      let lastContent = contentKey();
+      function schedule(isDictionary) {
+        if (!isDictionary) {
+          const key = contentKey();
+          if (key === lastContent) return;
+          lastContent = key;
+        }
         localStorage.setItem(LU, String(Date.now()));
         if (!getCfg()) return;
         setStatus('●', 'تغييرات لم تُرفع');
@@ -3120,7 +3144,7 @@
       const baseSave = saveWorkspace;
       saveWorkspace = function () { baseSave(); schedule(); };
       const baseDict = saveDictionary;
-      saveDictionary = function (list) { baseDict(list); schedule(); };
+      saveDictionary = function (list) { baseDict(list); schedule(true); };
 
       window.addEventListener('focus', () => pull());
       document.addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); });
@@ -3308,6 +3332,112 @@
         page.viewport = vp; applyViewportTransform(); renderNodes(); renderEdges();
         selectNode(node.id); saveWorkspace();
       }
+
+      // ---- فروع متعددة: كل سطر فرع ----
+      function addBranches(page, parent, lines) {
+        const bare = !!parent.bare || bareMode;
+        const [w, h] = nodeSize(parent.shape, true, bare);
+        const gap = 18, total = lines.length * h + (lines.length - 1) * gap;
+        const x = parent.x + parent.w + 90;
+        let y = parent.y + parent.h / 2 - total / 2;
+        // لو المكان مشغول ننزل تحت الموجود
+        for (let i = 0; i < 80; i++) {
+          const hit = page.nodes.find((n) => n.x < x + w && n.x + n.w > x && n.y < y + total && n.y + n.h > y);
+          if (!hit) break;
+          y = hit.y + hit.h + gap;
+        }
+        parent.collapsed = false;
+        lines.forEach((text, i) => {
+          const child = {
+            id: uid('node'), shape: parent.shape, sub: parent.shape === 'circle', bare, note: false,
+            x: Math.round(x), y: Math.round(y + i * (h + gap)), w, h,
+            fontSize: parent.fontSize > 16 ? 13 : parent.fontSize, colorId: parent.colorId, text
+          };
+          page.nodes.push(child);
+          page.edges.push({ id: uid('edge'), from: parent.id, to: child.id, label: '→' });
+        });
+        refresh(); selectNode(parent.id); $('fit-btn').click();
+      }
+      openMultiBranch = function (parent) {
+        const page = getActivePage();
+        openSheet(`فروع من: ${label(parent).slice(0, 40)}`, '', (list) => {
+          const box = el('textarea', 'nx-multi');
+          box.rows = 9; box.dir = 'auto'; box.placeholder = 'كل سطر = فرع\nIschemic Heart Disease\nHypertension';
+          const add = el('button', 'tool-btn primary', 'إضافة');
+          box.addEventListener('input', () => updateAutocompleteForInput(box));
+          box.addEventListener('blur', () => setTimeout(hideAutocomplete, 150));
+          // Tab يقبل الاقتراح، و Enter يفضل سطر جديد
+          box.addEventListener('keydown', (e) => {
+            const first = !autocompletePopup.classList.contains('hidden') && autocompletePopup.querySelector('.ac-item');
+            if (e.key === 'Tab' && first) { e.preventDefault(); e.stopPropagation(); applyAutocompleteTerm(box, first.dataset.term); }
+            else if (e.key === 'Enter') hideAutocomplete();
+          });
+          add.addEventListener('click', () => {
+            const lines = box.value.split(/\n/).map((t) => t.replace(/^\s*(?:[-•*–▪]+|\d+[.)])\s*/, '').trim()).filter(Boolean);
+            if (!lines.length) { showToast('اكتب سطراً واحداً على الأقل'); return; }
+            if (lines.length > 40) { showToast('الحد 40 فرعاً في المرة'); return; }
+            hideAutocomplete(); close(); addBranches(page, parent, lines);
+          });
+          list.append(box, add); box.focus();
+        });
+      };
+
+      // ---- حجم مرن: الكلمة ما تنقسم، والعقدة بقدر الكلام ----
+      const pen = document.createElement('canvas').getContext('2d');
+      function fitNode(node, box, typing) {
+        const t = box.querySelector('textarea');
+        if (!t || node.img || !node.text.trim() || !box.offsetWidth) return false;
+        const cs = getComputedStyle(t);
+        pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const widest = (parts) => Math.ceil(Math.max(0, ...parts.map((x) => pen.measureText(x).width)));
+        const longest = widest(node.text.split(/\s+/)) + 8;
+        const circle = node.shape === 'circle' && !node.bare;
+        const free = typing && !node.manual;
+        const oldW = node.w, oldH = node.h;
+        const size = (w, h) => { box.style.width = `${w}px`; box.style.height = `${h}px`; };
+        const textHeight = () => { t.style.height = '0px'; const sh = t.scrollHeight; t.style.height = ''; return sh; };
+        let w, h;
+        if (circle) {
+          const base = free ? (isSubCircle(getActivePage(), node) ? CIRCLE_MIN_W : 148) : node.w;
+          let d = Math.max(base, Math.min(340, Math.ceil(longest / 0.76) + 8));
+          size(d, d);
+          const needW = longest + (parseFloat(cs.letterSpacing) || 0) * longest / 6 + 6;
+          while (d < 340) { if (t.clientWidth >= needW && textHeight() <= t.offsetHeight + 1) break; d += 8; size(d, d); }
+          w = h = d;
+        } else {
+          const pad = box.offsetWidth - t.offsetWidth, padV = box.offsetHeight - t.offsetHeight;
+          const natural = widest(node.text.split('\n')) + 8;
+          const wanted = node.note ? 240 : natural <= 240 ? natural : Math.max(240, longest);
+          w = !free ? Math.max(node.w, longest + pad) : node.note ? Math.max(240, longest + pad + 8) : Math.max(RECT_MIN_W, wanted + pad + 8);
+          w = Math.min(420, Math.ceil(w));
+          size(w, node.h);
+          const need = textHeight() + padV + 4;
+          h = Math.ceil(free ? Math.max(node.note ? 150 : RECT_MIN_H, need) : Math.max(node.h, need));
+        }
+        // أثناء الكتابة تتمدد من المنتصف
+        if (typing) { node.x -= Math.round((w - oldW) / 2); box.style.left = `${node.x}px`; }
+        node.w = w; node.h = h; size(w, h);
+        return w !== oldW || h !== oldH;
+      }
+      function fitAll() {
+        let changed = false;
+        getActivePage().nodes.forEach((n) => {
+          const box = nodesLayer.querySelector(`[data-node-id="${n.id}"]`);
+          if (box && fitNode(n, box, false)) changed = true;
+        });
+        return changed;
+      }
+      nodesLayer.addEventListener('input', (e) => {
+        const box = e.target.closest('.mind-node');
+        const node = box && getActivePage().nodes.find((n) => n.id === box.dataset.nodeId);
+        if (!node) return;
+        fitNode(node, box, true);
+        renderEdges(); saveWorkspace();
+      });
+      const rendered = renderNodes;
+      renderNodes = function () { rendered(); fitAll(); };
+      if (document.fonts) document.fonts.ready.then(() => { renderNodes(); renderEdges(); });
+      renderEdges();
 
       // ---- تعديل عنوان الموضوع ----
       renameTopic = function (page, done) {
@@ -3591,7 +3721,7 @@
       $('index-btn').addEventListener('click', openIndex);
       $openIndex = openIndex;
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-      renderNodes();
+      renderNodes(); renderEdges();
     })();
   </script>
 </body>
