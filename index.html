@@ -412,6 +412,11 @@
     .nx-mini{border:0;background:rgba(148,163,184,.14);color:inherit;border-radius:8px;min-width:30px;height:30px;font-size:12px;flex:0 0 auto}
     #pages-sidebar>div:first-child,#pages-list{display:none!important}
     #pages-sidebar{overflow-y:auto}
+    /* نوتة: ورقة أفقية بسطور */
+    .mind-node.note{background:#fef9c3 repeating-linear-gradient(to bottom,transparent 0 23px,rgba(59,130,246,.22) 23px 24px)!important;border:1px solid #eab308!important;border-top:9px solid #facc15!important;border-radius:4px;box-shadow:0 6px 14px -6px rgba(0,0,0,.45);padding:6px 10px;align-items:stretch}
+    .mind-node.note.selected{box-shadow:0 0 0 3px #38bdf8}
+    .mind-node.note .node-text-editor{color:#1f2937!important;caret-color:#1f2937;width:100%!important;height:100%!important;max-height:none!important;text-align:start;line-height:24px;overflow-y:auto}
+    .mind-node.note textarea::placeholder{color:#78716c}
     .nx-hint{font-size:13px;opacity:.7;margin-bottom:8px}
   </style>
 </head>
@@ -433,6 +438,7 @@
         <button id="add-circle-btn" type="button" title="إضافة فكرة محورية (H)" class="tool-btn violet">◎ محور</button>
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
+        <button id="note-btn" type="button" class="tool-btn subtle" title="نوتة ملاحظات" aria-label="نوتة ملاحظات">📝</button>
         <button id="link-btn" type="button" class="tool-btn subtle" title="ربط العنصر المحدد بمعلومة في صفحة تانية" aria-label="ربط بين الصفحات">🔗</button>
         <button id="bare-toggle-btn" type="button" class="tool-btn subtle" title="وضع بدون شكل: الإضافة الجاية تكون كتابة فقط" aria-pressed="false">Aa</button>
         <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد (Delete)" class="tool-btn danger" aria-label="حذف">🗑</button>
@@ -960,6 +966,7 @@
               shape: n.shape === 'circle' ? 'circle' : 'rect',
               lk: typeof n.lk === 'string' ? n.lk : undefined,
               bare: !!n.bare,
+              note: !!n.note,
               sub: typeof n.sub === 'boolean' ? n.sub : undefined,
               x: Number.isFinite(n.x) ? n.x : 0,
               y: Number.isFinite(n.y) ? n.y : 0,
@@ -1284,7 +1291,8 @@
     }
 
     // Spawn strictly ONE node centered at exact world coordinates (worldX, worldY)
-    function nodeSize(shape, sub, bare) {
+    function nodeSize(shape, sub, bare, note) {
+      if (note) return [240, 150];
       if (bare) return shape === 'circle' && !sub ? [180, 72] : [150, 68];
       if (shape === 'circle') return sub ? [CIRCLE_MIN_W, CIRCLE_MIN_H] : [148, 148];
       return [196, 82];
@@ -1305,9 +1313,10 @@
       const isCircle = shape === 'circle';
       const sub = isCircle && !!opts.sub;
       const bare = !!opts.bare;
-      const [w, h] = nodeSize(shape, sub, bare);
+      const [w, h] = nodeSize(shape, sub, bare, opts.note);
 
       const node = {
+        note: !!opts.note,
         sub,
         bare,
         id: uid('node'),
@@ -1342,7 +1351,7 @@
     function spawnNodeInVisibleCenter(shape = 'rect', initialText = '', opts = {}) {
       const center = getVisibleViewportCenterWorld();
       const jitter = ((getActivePage().nodes.length % 5) - 2) * 14;
-      const [w, h] = nodeSize(shape, !!opts.sub, !!opts.bare);
+      const [w, h] = nodeSize(shape, !!opts.sub, !!opts.bare, opts.note);
       const x = center.x + jitter;
       let y = center.y + jitter;
       for (let i = 0; i < 40; i++) {
@@ -1695,7 +1704,7 @@
           renderEdges();
           saveWorkspace();
         });
-        actionBar.appendChild(switchShapeBtn);
+        if (!node.note) actionBar.appendChild(switchShapeBtn);
 
         const bareBtn = document.createElement('button');
         bareBtn.type = 'button';
@@ -1710,7 +1719,7 @@
           renderEdges();
           saveWorkspace();
         });
-        actionBar.appendChild(bareBtn);
+        if (!node.note) actionBar.appendChild(bareBtn);
 
         COLOR_PALETTES.forEach((c) => {
           const dot = document.createElement('button');
@@ -3183,6 +3192,7 @@
       const label = (n) => (n.text || '').replace(/\s+/g, ' ').trim() || '(فارغ)';
       if (window.innerWidth < 700) side.classList.add('hidden');
 
+      $('note-btn').addEventListener('click', () => spawnNodeInVisibleCenter('rect', '', { note: true }));
       $('bare-toggle-btn').addEventListener('click', (e) => {
         bareMode = !bareMode;
         e.currentTarget.classList.toggle('on', bareMode);
@@ -3364,8 +3374,14 @@
         baseRender();
         getActivePage().nodes.forEach((n) => {
           const count = members(n.lk).length - 1;
-          const box = count > 0 && nodesLayer.querySelector(`[data-node-id="${n.id}"]`);
+          const box = nodesLayer.querySelector(`[data-node-id="${n.id}"]`);
           if (!box) return;
+          if (n.note) {
+            box.classList.remove('shape-rect'); box.classList.add('note');
+            const t = box.querySelector('textarea');
+            if (t) { t.placeholder = 'اكتب ملاحظتك…'; t.dir = 'auto'; }
+          }
+          if (count < 1) return;
           const badge = el('button', 'link-badge', `🔗${count}`);
           badge.addEventListener('pointerdown', (e) => e.stopPropagation());
           badge.addEventListener('click', (e) => { e.stopPropagation(); openLinks(n); });
@@ -3460,7 +3476,7 @@
         const walk = (n, depth) => {
           if (seen.has(n.id)) return; seen.add(n.id);
           if (n.text.trim() && n.text.toLowerCase().includes(q)) {
-            box.appendChild(row(`${depth ? '↳' : '◉'} ${label(n)}`, members(n.lk).length > 1 ? '🔗' : '', () => jump(p, n), depthBase + Math.min(depth, 4)));
+            box.appendChild(row(`${n.note ? '📝' : depth ? '↳' : '◉'} ${label(n)}`, members(n.lk).length > 1 ? '🔗' : '', () => jump(p, n), depthBase + Math.min(depth, 4)));
           }
           p.edges.filter((e) => e.from === n.id && byId.has(e.to)).forEach((e) => walk(byId.get(e.to), depth + 1));
         };
