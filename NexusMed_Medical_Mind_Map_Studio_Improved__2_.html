@@ -330,6 +330,11 @@
     .tools-sep{height:1px;background:rgba(148,163,184,.4);margin:2px 0;flex:0 0 auto}
     #tools-toggle-btn.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
     @media (prefers-reduced-motion:reduce){.tools-panel,.tools-panel.open{transition:none}}
+    #connect-mode-btn{min-width:8.2em;text-align:center}
+    .tools-panel .font-tools{width:100%;justify-content:space-between;flex:0 0 auto}
+    .tools-panel .font-tools-label{display:inline}
+    .sb-in{width:100%;padding:8px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;outline:none}
+    html.dark .sb-in{background:#1e293b;border-color:#334155;color:#e2e8f0}
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col select-none">
@@ -345,24 +350,20 @@
       </div>
 
       <div class="toolbar-primary" aria-label="أدوات بناء الخريطة">
-        <button id="add-rect-btn" type="button" title="إضافة مفهوم أو معلومة" class="tool-btn primary">＋ مفهوم</button>
-        <button id="add-circle-btn" type="button" title="إضافة فكرة محورية" class="tool-btn violet">◎ محور</button>
-        <button id="add-child-btn" type="button" title="إضافة فرع مرتبط بالعنصر المحدد" class="tool-btn teal">↳ فرع</button>
-        <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم" class="tool-btn subtle">↗ ربط</button>
-        <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد" class="tool-btn danger">حذف</button>
+        <button id="add-rect-btn" type="button" title="إضافة مفهوم (N، أو دبل كليك في مكان فاضي)" class="tool-btn primary">＋ مفهوم</button>
+        <button id="add-circle-btn" type="button" title="إضافة فكرة محورية (H)" class="tool-btn violet">◎ محور</button>
+        <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
+        <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
+        <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد (Delete)" class="tool-btn danger">حذف</button>
       </div>
 
       <div class="toolbar-view" aria-label="العرض والإعدادات">
-        <div class="font-tools" title="توحيد حجم الخط في كل العقد">
-          <span class="font-tools-label">الخط</span>
-          <select id="global-font-size" class="font-standard-select" aria-label="حجم الخط الموحد"><option>11</option><option>12</option><option selected>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option><option>22</option><option>24</option><option>26</option></select>
-          <button id="apply-global-font-btn" type="button" class="data-btn" title="تطبيق حجم الخط المختار على كل العقد في جميع الصفحات">A↵</button>
-        </div>
         <div class="zoom-tools">
-          <button id="zoom-out-btn" type="button" title="تصغير">−</button>
+          <button id="zoom-out-btn" type="button" title="تصغير (Ctrl + عجلة الماوس)">−</button>
           <span id="zoom-readout">100%</span>
-          <button id="zoom-in-btn" type="button" title="تكبير">＋</button>
+          <button id="zoom-in-btn" type="button" title="تكبير (Ctrl + عجلة الماوس)">＋</button>
           <button id="zoom-reset-btn" type="button" title="إرجاع الحجم إلى 100%">1:1</button>
+          <button id="fit-btn" type="button" title="عرض الخريطة كاملة (Alt+F)" aria-label="ملاءمة الخريطة للشاشة">⤢</button>
         </div>
         <button id="tools-toggle-btn" type="button" title="أدوات المذاكرة (Alt+T)" aria-label="أدوات المذاكرة" aria-expanded="false" class="tool-btn subtle">🧰 أدوات</button>
         <button id="zen-mode-btn" type="button" title="إخفاء القوائم والتركيز على الخريطة" aria-label="وضع التركيز" class="tool-icon">⛶</button>
@@ -582,15 +583,20 @@
       <button id="redo-btn" type="button" title="إعادة (Ctrl+Y)" class="tool-btn subtle">↷</button>
       <span class="tools-sep" aria-hidden="true"></span>
       <button id="search-btn" type="button" title="بحث في كل الصفحات (Ctrl+F)" class="tool-btn subtle">⌕ بحث</button>
-      <button id="fit-btn" type="button" title="عرض الخريطة كاملة في الشاشة" class="tool-btn subtle">⤢ ملاءمة</button>
-      <button id="collapse-btn" type="button" title="طي أو فرد فروع المفهوم المحدد" class="tool-btn subtle">⊟ طي</button>
+      <button id="collapse-btn" type="button" title="طي أو فرد فروع المفهوم المحدد (Alt+C)" class="tool-btn subtle">⊟ طي</button>
       <span class="tools-sep" aria-hidden="true"></span>
-      <button id="quiz-btn" type="button" title="وضع الاختبار: إخفاء التفاصيل وكشفها بالضغط عليها" class="tool-btn subtle">🧠 اختبار</button>
-      <button id="random-btn" type="button" title="انتقل لمفهوم عشوائي لمراجعته" class="tool-btn subtle">🎲</button>
+      <button id="quiz-btn" type="button" title="وضع الاختبار: إخفاء التفاصيل وكشفها بالضغط (Alt+Q)" class="tool-btn subtle">🧠 اختبار</button>
+      <button id="random-btn" type="button" title="انتقل لمفهوم عشوائي لمراجعته (Alt+R)" class="tool-btn subtle">🎲</button>
       <span class="tools-sep" aria-hidden="true"></span>
       <button id="img-btn" type="button" title="إضافة صورة للمفهوم المحدد (اضغط مرة أخرى للإزالة)" class="tool-btn subtle">🖼 صورة</button>
       <input id="node-img-input" type="file" accept="image/*" class="hidden" />
       <select id="template-select" class="page-select" aria-label="قوالب طبية" title="إدراج قالب طبي جاهز"><option value="">📋 قالب</option><option value="disease">مرض</option><option value="drug">دواء</option><option value="symptom">مدخل لعَرَض</option><option value="lab">فحص مخبري</option></select>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <div class="font-tools" title="توحيد حجم الخط في كل العقد">
+          <span class="font-tools-label">حجم الخط</span>
+          <select id="global-font-size" class="font-standard-select" aria-label="حجم الخط الموحد"><option>11</option><option>12</option><option selected>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option><option>22</option><option>24</option><option>26</option></select>
+          <button id="apply-global-font-btn" type="button" class="data-btn" title="تطبيق حجم الخط المختار على كل العقد في جميع الصفحات">A↵</button>
+        </div>
       <span class="tools-sep" aria-hidden="true"></span>
       <button id="outline-btn" type="button" title="نسخ الخريطة كمخطط نصي Markdown" class="tool-btn subtle">☰ مخطط</button>
       <select id="export-select" class="page-select" aria-label="تصدير الخريطة" title="تصدير الصفحة الحالية"><option value="">⬇ تصدير</option><option value="png">صورة PNG</option><option value="pdf">PDF / طباعة</option></select>
@@ -2762,6 +2768,164 @@
       });
       let saved = null; try { saved = localStorage.getItem('nexusmed_tools_open'); } catch (e) {}
       setOpen(saved === '1' && window.innerWidth >= 700);
+    })();
+  
+    // اختصارات سريعة (تعمل فقط عندما لا تكون داخل خانة كتابة)
+    window.addEventListener('keydown', (e) => {
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || e.ctrlKey || e.metaKey) return;
+      const click = (id) => { e.preventDefault(); document.getElementById(id).click(); };
+      if (e.altKey) {
+        const m = { KeyF: 'fit-btn', KeyC: 'collapse-btn', KeyQ: 'quiz-btn', KeyR: 'random-btn' }[e.code];
+        if (m) click(m);
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') { if (selectedNodeId || selectedEdgeId) click('toolbar-delete-btn'); return; }
+      if (e.key === 'Tab') { if (selectedNodeId) click('add-child-btn'); return; }
+      const m = { KeyN: 'add-rect-btn', KeyH: 'add-circle-btn', KeyL: 'connect-mode-btn' }[e.code];
+      if (m && !e.shiftKey) click(m);
+    });
+  
+    // ===== مزامنة سحابية عبر Supabase (بدون حسابات، برمز مزامنة سري) =====
+    (function () {
+      const CFG = 'nexusmed_sync_cfg', LU = 'nexusmed_local_updated';
+      let sb = null, timer = null, busy = false;
+      const panel = document.getElementById('tools-panel');
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'tool-btn subtle'; btn.id = 'cloud-btn';
+      btn.title = 'مزامنة خرائطك بين أجهزتك برمز سري، بدون حسابات';
+      const sep = document.createElement('span'); sep.className = 'tools-sep';
+      panel.prepend(btn, sep);
+      const setStatus = (icon, text) => { btn.textContent = `${icon} ${text}`; };
+
+      const modal = document.createElement('div');
+      modal.className = 'hidden fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4';
+      modal.innerHTML = `<div dir="rtl" class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-xl p-4 space-y-2 text-sm border border-slate-300 dark:border-slate-700">
+        <h3 class="font-bold text-base">المزامنة بين الأجهزة</h3>
+        <div id="sb-setup" class="space-y-2">
+          <p class="text-xs text-slate-500">عندك رمز مزامنة من جهازك التاني؟ الصقه هنا:</p>
+          <textarea id="sb-paste" dir="ltr" rows="3" placeholder="NXM1.…" class="sb-in font-mono text-xs"></textarea>
+          <button id="sb-link" type="button" class="tool-btn primary w-full">ربط هذا الجهاز</button>
+          <p class="text-xs text-slate-500 pt-2">أول مرة؟ أدخل بيانات مشروع Supabase:</p>
+          <input id="sb-url" dir="ltr" placeholder="Project URL  https://xxxx.supabase.co" class="sb-in">
+          <input id="sb-key" dir="ltr" placeholder="anon public key" class="sb-in">
+          <button id="sb-new" type="button" class="tool-btn subtle w-full">إنشاء مزامنة جديدة</button>
+        </div>
+        <div id="sb-on" class="hidden space-y-2">
+          <p class="text-xs text-slate-500">رمز المزامنة: انسخه والصقه في أي جهاز تاني. عامله زي كلمة السر، أي زول عنده الرمز بيشوف خرائطك.</p>
+          <textarea id="sb-code" dir="ltr" rows="3" readonly class="sb-in font-mono text-xs"></textarea>
+          <div class="flex gap-2"><button id="sb-copy" type="button" class="tool-btn subtle flex-1">نسخ الرمز</button><button id="sb-now" type="button" class="tool-btn primary flex-1">مزامنة الآن</button></div>
+          <button id="sb-off" type="button" class="text-xs text-rose-500 underline">فصل هذا الجهاز</button>
+        </div>
+        <p id="sb-msg" class="text-xs text-slate-500 min-h-[1rem]"></p>
+        <div class="flex justify-end"><button id="sb-close" type="button" class="tool-btn subtle">إغلاق</button></div>
+      </div>`;
+      document.body.appendChild(modal);
+      const $ = (id) => document.getElementById(id);
+      const msg = (t) => { $('sb-msg').textContent = t; };
+      const getCfg = () => { try { return JSON.parse(localStorage.getItem(CFG)); } catch (e) { return null; } };
+      const encode = (c) => 'NXM1.' + btoa(JSON.stringify(c));
+      const decode = (s) => { try { const c = JSON.parse(atob(s.trim().replace(/^NXM1\./, ''))); return c.u && c.k && c.c ? c : null; } catch (e) { return null; } };
+
+      function updateUI() {
+        const cfg = getCfg();
+        $('sb-setup').classList.toggle('hidden', !!cfg);
+        $('sb-on').classList.toggle('hidden', !cfg);
+        if (cfg) $('sb-code').value = encode(cfg); else setStatus('☁️', 'مزامنة');
+      }
+      function loadLib() {
+        if (window.supabase) return Promise.resolve();
+        return new Promise((ok, fail) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+          s.onload = ok; s.onerror = fail; document.head.appendChild(s);
+        });
+      }
+      async function connect() {
+        const cfg = getCfg(); if (!cfg) return false;
+        if (sb) return true;
+        try { await loadLib(); } catch (e) { setStatus('⚠️', 'بدون اتصال'); return false; }
+        sb = window.supabase.createClient(cfg.u, cfg.k, { auth: { persistSession: false } });
+        return true;
+      }
+      function rerender() {
+        renderPagesList(); applyViewportTransform(); renderNodes(); renderEdges();
+        if (typeof updateDictionaryBadgeAndPreview === 'function') updateDictionaryBadgeAndPreview();
+      }
+      async function push() {
+        clearTimeout(timer); timer = null;
+        const cfg = getCfg();
+        if (!cfg || busy || !(await connect())) return;
+        busy = true; setStatus('⏳', 'جاري الرفع');
+        const t = +localStorage.getItem(LU) || Date.now();
+        const { error } = await sb.rpc('nexus_put', { p_code: cfg.c, p_data: { workspace, dict: customDictionary }, p_updated: new Date(t).toISOString() });
+        busy = false;
+        if (error) { setStatus('⚠️', 'فشل الرفع'); msg('خطأ: ' + error.message); timer = setTimeout(push, 15000); }
+        else setStatus('✅', 'متزامن');
+      }
+      async function pull() {
+        const cfg = getCfg();
+        if (!cfg || busy || timer || !(await connect())) return;
+        setStatus('⏳', 'جاري التحقق');
+        const { data, error } = await sb.rpc('nexus_get', { p_code: cfg.c });
+        if (error) { setStatus('⚠️', 'خطأ'); msg('خطأ: ' + error.message); return; }
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) return push();
+        const remoteT = Date.parse(row.updated_at), localT = +localStorage.getItem(LU) || 0;
+        if (remoteT > localT + 1000) {
+          const ws = sanitizeWorkspaceData(row.data && row.data.workspace);
+          if (!ws) { setStatus('⚠️', 'بيانات تالفة'); return; }
+          localStorage.setItem(BACKUP_STORAGE_KEY, JSON.stringify(makePortableBackup()));
+          workspace = ws;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
+          if (Array.isArray(row.data.dict) && row.data.dict.length) { customDictionary = row.data.dict; baseDict(customDictionary); }
+          localStorage.setItem(LU, String(remoteT));
+          rerender(); setStatus('✅', 'متزامن'); showToast('تم تحميل آخر نسخة من السحابة');
+        } else if (localT > remoteT + 1000) push();
+        else setStatus('✅', 'متزامن');
+      }
+      function schedule() {
+        localStorage.setItem(LU, String(Date.now()));
+        if (!getCfg()) return;
+        setStatus('●', 'تغييرات لم تُرفع');
+        clearTimeout(timer); timer = setTimeout(push, 2000);
+      }
+      const baseSave = saveWorkspace;
+      saveWorkspace = function () { baseSave(); schedule(); };
+      const baseDict = saveDictionary;
+      saveDictionary = function (list) { baseDict(list); schedule(); };
+
+      window.addEventListener('focus', () => pull());
+      document.addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); });
+
+      btn.addEventListener('click', () => { modal.classList.remove('hidden'); msg(''); updateUI(); });
+      $('sb-close').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+      $('sb-new').addEventListener('click', async () => {
+        const u = $('sb-url').value.trim().replace(/\/+$/, ''), k = $('sb-key').value.trim();
+        if (!/^https:\/\/.+/.test(u) || k.length < 20) { msg('أدخل رابط المشروع والمفتاح العام بشكل صحيح'); return; }
+        const c = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+        localStorage.setItem(CFG, JSON.stringify({ u, k, c })); sb = null;
+        msg('جاري الرفع…'); await push(); updateUI();
+        if (!timer) msg('تمت المزامنة ✓ انسخ الرمز واستعمله في أجهزتك التانية.');
+      });
+      $('sb-link').addEventListener('click', async () => {
+        const cfg = decode($('sb-paste').value);
+        if (!cfg) { msg('الرمز غير صحيح. انسخه كامل من الجهاز التاني.'); return; }
+        localStorage.setItem(CFG, JSON.stringify(cfg)); localStorage.setItem(LU, '0'); sb = null;
+        msg('جاري التحميل…'); await pull(); updateUI(); msg('تم ربط الجهاز ✓ نسختك المحلية القديمة محفوظة في "استرجاع النسخة السابقة".');
+      });
+      $('sb-copy').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText($('sb-code').value); msg('تم نسخ الرمز ✓'); }
+        catch (e) { $('sb-code').select(); msg('حدد الرمز وانسخه يدوياً'); }
+      });
+      $('sb-now').addEventListener('click', async () => { if (timer) await push(); await pull(); msg('تمت المزامنة'); });
+      $('sb-off').addEventListener('click', async () => {
+        if (!confirm('فصل هذا الجهاز عن المزامنة؟ خرائطك تفضل محفوظة فيه.')) return;
+        if (timer) await push();
+        localStorage.removeItem(CFG); sb = null; updateUI(); msg('تم الفصل.');
+      });
+
+      updateUI(); pull();
     })();
   </script>
 </body>
