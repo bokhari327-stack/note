@@ -1472,13 +1472,20 @@
     }
 
     // Chained child node + arrow creation on Alt+Enter or Ctrl/Cmd+Enter
+    const branchAnchor = { id: null, lastChild: null };
+
     function spawnChainedChildNode(parentNode) {
       const page = getActivePage();
       const isCircle = parentNode.shape === 'circle';
       const w = isCircle ? 148 : 196;
       const h = isCircle ? 148 : 82;
       const childCenterX = parentNode.x + parentNode.w + 95 + w / 2;
-      const childCenterY = parentNode.y + parentNode.h / 2;
+      // لو عنده فروع من قبل، الفرع الجديد ينزل تحت آخر فرع بدل ما يتراكب فوقه
+      const kids = page.edges.filter((ed) => ed.from === parentNode.id)
+        .map((ed) => page.nodes.find((n) => n.id === ed.to)).filter(Boolean);
+      const childCenterY = kids.length
+        ? Math.max(...kids.map((k) => k.y + k.h)) + 26 + h / 2
+        : parentNode.y + parentNode.h / 2;
 
       const child = spawnNodeAtWorldCenter(childCenterX, childCenterY, parentNode.shape, '', true);
       if (child) {
@@ -1976,6 +1983,26 @@
       };
     }
 
+    // مسافة التعديل (مع تبديل حرفين متجاورين) بين ما كُتب وبداية الكلمة
+    function fuzzyPrefixDistance(q, word, maxD) {
+      let best = Infinity;
+      for (let L = Math.max(1, q.length - maxD); L <= Math.min(word.length, q.length + maxD); L++) {
+        const w = word.slice(0, L), m = q.length, n = w.length;
+        const d = Array.from({ length: m + 1 }, (_, i) => [i, ...new Array(n).fill(0)]);
+        for (let j = 1; j <= n; j++) d[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            const cost = q[i - 1] === w[j - 1] ? 0 : 1;
+            d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+            if (i > 1 && j > 1 && q[i - 1] === w[j - 2] && q[i - 2] === w[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+          }
+        }
+        best = Math.min(best, d[m][n]);
+        if (best === 0) break;
+      }
+      return best;
+    }
+
     function updateAutocompleteForInput(el) {
       if (!el || document.activeElement !== el || !el.matches('textarea, input[type="text"]')) {
         hideAutocomplete();
@@ -2002,7 +2029,19 @@
         if (startsWithMatches.length >= 12 && includesMatches.length >= 6) break;
       }
 
-      const matches = [...startsWithMatches.slice(0, 10), ...includesMatches.slice(0, 5)].slice(0, 10);
+      let matches = [...startsWithMatches.slice(0, 10), ...includesMatches.slice(0, 5)].slice(0, 10);
+      // اقتراح الكلمة الصحيحة حتى لو فيها خطأ إملائي
+      if (matches.length < 6 && q.length >= 3) {
+        const maxD = q.length <= 5 ? 1 : 2, taken = new Set(matches), fuzzy = [];
+        for (let i = 0; i < customDictionary.length; i++) {
+          const entry = customDictionary[i];
+          if (taken.has(entry)) continue;
+          const d = fuzzyPrefixDistance(q, entry.toLowerCase(), maxD);
+          if (d <= maxD) fuzzy.push([d, entry]);
+        }
+        fuzzy.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length);
+        matches = [...matches, ...fuzzy.slice(0, 10 - matches.length).map((f) => f[1])];
+      }
       if (matches.length === 0) {
         hideAutocomplete();
         return;
@@ -2259,13 +2298,23 @@
 
     document.getElementById('add-child-btn').addEventListener('click', () => {
       const page = getActivePage();
-      const parent = page.nodes.find((node) => node.id === selectedNodeId);
+      // لو ضغطت على عنصر بنفسك: كل ضغطة "فرع" تولّد فرعاً جديداً منه هو
+      // لو ما ضغطت: الفرع يتولد من آخر فرع (سلسلة) زي قبل
+      const useAnchor = branchAnchor.id && (selectedNodeId === branchAnchor.id || selectedNodeId === branchAnchor.lastChild);
+      const parentId = useAnchor ? branchAnchor.id : selectedNodeId;
+      const parent = page.nodes.find((node) => node.id === parentId);
       if (!parent) {
         showToast('حدد مفهوماً أولاً لإضافة فرع مرتبط به');
         return;
       }
+      if (!useAnchor) branchAnchor.id = null;
       spawnChainedChildNode(parent);
+      branchAnchor.lastChild = useAnchor ? selectedNodeId : null;
     });
+    nodesLayer.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.mind-node');
+      if (el) { branchAnchor.id = el.dataset.nodeId; branchAnchor.lastChild = null; }
+    }, true);
 
     document.getElementById('connect-mode-btn').addEventListener('click', () => {
       setConnectMode(!connectMode.active);
