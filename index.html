@@ -335,6 +335,28 @@
     .tools-panel .font-tools-label{display:inline}
     .sb-in{width:100%;padding:8px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;outline:none}
     html.dark .sb-in{background:#1e293b;border-color:#334155;color:#e2e8f0}
+    .mind-node.shape-circle{border-width:5px;border-style:double;box-shadow:0 0 0 7px rgba(139,92,246,.14),0 0 0 8.5px rgba(139,92,246,.4),0 16px 36px -8px rgba(76,29,149,.45)}
+    .mind-node.shape-circle.selected{box-shadow:0 0 0 7px rgba(56,189,248,.3),0 0 0 9px rgba(56,189,248,.75),0 16px 36px -8px rgba(76,29,149,.45)}
+    .mind-node.shape-circle .node-text-editor{font-weight:800;letter-spacing:.01em}
+    .mind-node.bare textarea::placeholder{color:#94a3b8;opacity:.7}
+    /* فرع المحور: نفس الشكل لكن أخف */
+    .mind-node.shape-circle.sub{border-width:3px;box-shadow:0 0 0 4px rgba(139,92,246,.18),0 8px 20px -8px rgba(76,29,149,.35)}
+    .mind-node.shape-circle.sub.selected{box-shadow:0 0 0 4px rgba(56,189,248,.65),0 8px 20px -8px rgba(76,29,149,.35)}
+    .mind-node.shape-circle.sub .node-text-editor{font-weight:700}
+    /* بدون شكل: كتابة فقط */
+    .mind-node.bare{border-color:transparent!important;background:transparent!important;box-shadow:none;border-width:2px;padding:6px 8px;border-radius:10px}
+    .mind-node.bare.selected{border-color:rgba(56,189,248,.8)!important;border-style:dashed}
+    .mind-node.bare.connect-source{border-color:#10b981!important;border-style:dashed}
+    .mind-node.bare .node-text-editor{font-weight:600}
+    .mind-node.bare.bare-hub .node-text-editor{font-weight:800}
+    .mind-node.bare.is-collapsed{border-color:rgba(124,58,237,.6)!important}
+    .toolbar-bare{order:3;flex:1 1 100%;display:flex;justify-content:center;gap:5px}
+    .toolbar-bare .tool-btn{flex:0 1 auto;min-height:28px;padding:3px 9px;font-size:11px;background:transparent;border:1px dashed #94a3b8}
+    .edge-opt{padding:6px 8px;border-radius:9px;font-size:12px;font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;color:#334155}
+    html.dark .edge-opt{background:#1e293b;border-color:#334155;color:#e2e8f0}
+    .edge-opt.on{background:#0284c7;border-color:#0284c7;color:#fff}
+    .edge-swatch{width:24px;height:24px;border-radius:999px;border:2px solid transparent}
+    .edge-swatch.on{border-color:currentColor;box-shadow:0 0 0 2px #fff inset}
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col select-none">
@@ -355,6 +377,12 @@
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
         <button id="toolbar-delete-btn" type="button" title="حذف العنصر المحدد (Delete)" class="tool-btn danger">حذف</button>
+      </div>
+
+      <div class="toolbar-bare" aria-label="إضافة بدون شكل">
+        <button id="add-bare-hub-btn" type="button" class="tool-btn" title="محور مكتوب بدون دائرة">◎ محور بدون شكل</button>
+        <button id="add-bare-btn" type="button" class="tool-btn" title="مفهوم مكتوب بدون مستطيل">＋ مفهوم بدون شكل</button>
+        <button id="add-bare-child-btn" type="button" class="tool-btn" title="فرع مكتوب بدون شكل من العنصر المحدد">↳ فرع بدون شكل</button>
       </div>
 
       <div class="toolbar-view" aria-label="العرض والإعدادات">
@@ -542,6 +570,19 @@
           <button type="button" data-quick-label="⚡" class="quick-edge-chip px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-300 text-xs font-en font-bold">⚡</button>
         </div>
 
+        <div class="space-y-2 pt-1">
+          <p class="text-xs font-semibold text-slate-500">شكل السهم</p>
+          <div class="flex gap-1.5">
+            <button type="button" data-edge-style="solid" class="edge-opt flex-1">━ متصل</button>
+            <button type="button" data-edge-style="dashed" class="edge-opt flex-1">┅ متقطع</button>
+            <button type="button" data-edge-style="thick" class="edge-opt flex-1">▬ عريض</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <div id="edge-colors" class="flex gap-1.5 flex-1"></div>
+            <button id="reverse-edge-btn" type="button" class="edge-opt" title="عكس اتجاه السهم">⇄ عكس</button>
+          </div>
+        </div>
+
         <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
           <button
             id="delete-edge-btn"
@@ -616,6 +657,15 @@
     const THEME_STORAGE_KEY = 'nexusmed_intp_theme_v2';
     const ZEN_STORAGE_KEY = 'nexusmed_intp_zen_v2';
     const BACKUP_STORAGE_KEY = 'nexusmed_intp_preimport_backup_v1';
+    const EDGE_COLORS = { blue: '#38bdf8', green: '#10b981', red: '#f43f5e', orange: '#f59e0b', violet: '#8b5cf6', gray: '#94a3b8', selected: '#e11d48' };
+    (function makeArrowMarkers() {
+      const defs = document.getElementById('arrow-head').parentNode;
+      Object.entries(EDGE_COLORS).forEach(([k, c]) => {
+        const m = document.getElementById('arrow-head').cloneNode(true);
+        m.id = 'arrow-head-' + k; m.querySelector('path').setAttribute('fill', c); defs.appendChild(m);
+      });
+    })();
+
 
     const ZOOM_MIN = 0.2;
     const ZOOM_MAX = 3.0;
@@ -852,13 +902,15 @@
           ? p.nodes.map((n) => ({
               id: typeof n.id === 'string' && n.id ? n.id : uid('node'),
               shape: n.shape === 'circle' ? 'circle' : 'rect',
+              bare: !!n.bare,
+              sub: typeof n.sub === 'boolean' ? n.sub : undefined,
               x: Number.isFinite(n.x) ? n.x : 0,
               y: Number.isFinite(n.y) ? n.y : 0,
               w: Number.isFinite(n.w)
-                ? Math.max(n.shape === 'circle' ? CIRCLE_MIN_W : RECT_MIN_W, n.w)
+                ? Math.max(n.shape === 'circle' && !n.bare ? CIRCLE_MIN_W : RECT_MIN_W, n.w)
                 : (n.shape === 'circle' ? 148 : 196),
               h: Number.isFinite(n.h)
-                ? Math.max(n.shape === 'circle' ? CIRCLE_MIN_H : RECT_MIN_H, n.h)
+                ? Math.max(n.shape === 'circle' && !n.bare ? CIRCLE_MIN_H : RECT_MIN_H, n.h)
                 : (n.shape === 'circle' ? 148 : 82),
               fontSize: Number.isFinite(n.fontSize) ? clamp(n.fontSize, 10, 26) : 13,
               colorId: COLOR_PALETTES.some((c) => c.id === n.colorId) ? n.colorId : 'slate',
@@ -875,7 +927,9 @@
                 id: typeof ed.id === 'string' && ed.id ? ed.id : uid('edge'),
                 from: ed.from,
                 to: ed.to,
-                label: typeof ed.label === 'string' ? ed.label : ''
+                label: typeof ed.label === 'string' ? ed.label : '',
+                style: ['dashed', 'thick'].includes(ed.style) ? ed.style : 'solid',
+                color: typeof ed.color === 'string' && EDGE_COLORS[ed.color] ? ed.color : 'blue'
               }))
           : []
       }));
@@ -1123,7 +1177,7 @@
       const dw = (resizeState.pendingW - resizeState.startClientX) / zoom;
       const dh = (resizeState.pendingH - resizeState.startClientY) / zoom;
 
-      if (node.shape === 'circle') {
+      if (node.shape === 'circle' && !node.bare) {
         const size = Math.max(CIRCLE_MIN_W, Math.round(resizeState.startW + Math.max(dw, dh)));
         node.w = size;
         node.h = size;
@@ -1172,7 +1226,13 @@
     }
 
     // Spawn strictly ONE node centered at exact world coordinates (worldX, worldY)
-    function spawnNodeAtWorldCenter(worldX, worldY, shape = 'rect', initialText = '', focusEditor = true) {
+    function nodeSize(shape, sub, bare) {
+      if (bare) return shape === 'circle' && !sub ? [180, 72] : [150, 68];
+      if (shape === 'circle') return sub ? [CIRCLE_MIN_W, CIRCLE_MIN_H] : [148, 148];
+      return [196, 82];
+    }
+
+    function spawnNodeAtWorldCenter(worldX, worldY, shape = 'rect', initialText = '', focusEditor = true, opts = {}) {
       const now = Date.now();
       const dist = Math.hypot(worldX - spawnGuard.lastX, worldY - spawnGuard.lastY);
       if (now - spawnGuard.lastTime < 280 && dist < 24) {
@@ -1184,17 +1244,20 @@
 
       const page = getActivePage();
       const isCircle = shape === 'circle';
-      const w = isCircle ? 148 : 196;
-      const h = isCircle ? 148 : 82;
+      const sub = isCircle && !!opts.sub;
+      const bare = !!opts.bare;
+      const [w, h] = nodeSize(shape, sub, bare);
 
       const node = {
+        sub,
+        bare,
         id: uid('node'),
         shape: isCircle ? 'circle' : 'rect',
         x: Math.round(worldX - w / 2),
         y: Math.round(worldY - h / 2),
         w,
         h,
-        fontSize: 13,
+        fontSize: bare && isCircle && !sub ? 18 : 13,
         colorId: isCircle ? 'violet' : 'slate',
         text: initialText
       };
@@ -1217,10 +1280,10 @@
       return node;
     }
 
-    function spawnNodeInVisibleCenter(shape = 'rect', initialText = '') {
+    function spawnNodeInVisibleCenter(shape = 'rect', initialText = '', opts = {}) {
       const center = getVisibleViewportCenterWorld();
       const jitter = ((getActivePage().nodes.length % 5) - 2) * 14;
-      return spawnNodeAtWorldCenter(center.x + jitter, center.y + jitter, shape, initialText, true);
+      return spawnNodeAtWorldCenter(center.x + jitter, center.y + jitter, shape, initialText, true, opts);
     }
 
     function deleteSelectedItem() {
@@ -1474,11 +1537,10 @@
     // Chained child node + arrow creation on Alt+Enter or Ctrl/Cmd+Enter
     const branchAnchor = { id: null, lastChild: null };
 
-    function spawnChainedChildNode(parentNode) {
+    function spawnChainedChildNode(parentNode, bare = !!parentNode.bare) {
       const page = getActivePage();
       const isCircle = parentNode.shape === 'circle';
-      const w = isCircle ? 148 : 196;
-      const h = isCircle ? 148 : 82;
+      const [w, h] = nodeSize(parentNode.shape, true, bare);
       const childCenterX = parentNode.x + parentNode.w + 95 + w / 2;
       // لو عنده فروع من قبل، الفرع الجديد ينزل تحت آخر فرع بدل ما يتراكب فوقه
       const kids = page.edges.filter((ed) => ed.from === parentNode.id)
@@ -1487,7 +1549,7 @@
         ? Math.max(...kids.map((k) => k.y + k.h)) + 26 + h / 2
         : parentNode.y + parentNode.h / 2;
 
-      const child = spawnNodeAtWorldCenter(childCenterX, childCenterY, parentNode.shape, '', true);
+      const child = spawnNodeAtWorldCenter(childCenterX, childCenterY, parentNode.shape, '', true, { sub: true, bare });
       if (child) {
         page.edges.push({
           id: uid('edge'),
@@ -1500,6 +1562,12 @@
       }
     }
 
+    // الدوائر القديمة المتفرعة من محور تُعامل كفرع
+    function isSubCircle(page, node) {
+      if (typeof node.sub === 'boolean') return node.sub;
+      return page.edges.some((e) => e.to === node.id && page.nodes.some((n) => n.id === e.from && n.shape === 'circle'));
+    }
+
     // Render all .shape-rect and .shape-circle nodes
     function renderNodes() {
       const page = getActivePage();
@@ -1510,7 +1578,11 @@
         const pal = getPalette(node.colorId);
         const isCircle = node.shape === 'circle';
         const el = document.createElement('div');
-        el.className = `mind-node ${isCircle ? 'shape-circle' : 'shape-rect'}${
+        const sub = isCircle && isSubCircle(page, node);
+        const shapeClass = node.bare
+          ? `bare ${isCircle && !sub ? 'bare-hub' : 'shape-rect'}`
+          : isCircle ? `shape-circle${sub ? ' sub' : ''}` : 'shape-rect';
+        el.className = `mind-node ${shapeClass}${
           selectedNodeId === node.id ? ' selected' : ''
         }${connectMode.active && connectMode.fromNodeId === node.id ? ' connect-source' : ''}`;
         el.dataset.nodeId = node.id;
@@ -1535,10 +1607,9 @@
           ev.stopPropagation();
           node.shape = isCircle ? 'rect' : 'circle';
           if (node.shape === 'circle') {
-            const s = Math.max(CIRCLE_MIN_W, Math.min(220, Math.max(node.w, node.h)));
-            node.w = s;
-            node.h = s;
-          } else {
+            node.sub = true;
+            if (!node.bare) node.w = node.h = CIRCLE_MIN_W;
+          } else if (!node.bare) {
             node.w = Math.max(RECT_MIN_W, node.w);
             node.h = Math.max(RECT_MIN_H, Math.min(120, node.h));
           }
@@ -1547,6 +1618,21 @@
           saveWorkspace();
         });
         actionBar.appendChild(switchShapeBtn);
+
+        const bareBtn = document.createElement('button');
+        bareBtn.type = 'button';
+        bareBtn.className = switchShapeBtn.className;
+        bareBtn.textContent = node.bare ? '▢ إظهار الشكل' : 'Aa بدون شكل';
+        bareBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const wasSub = isCircle && isSubCircle(page, node);
+          node.bare = !node.bare;
+          if (!node.img) [node.w, node.h] = nodeSize(node.shape, wasSub, node.bare);
+          renderNodes();
+          renderEdges();
+          saveWorkspace();
+        });
+        actionBar.appendChild(bareBtn);
 
         COLOR_PALETTES.forEach((c) => {
           const dot = document.createElement('button');
@@ -1610,6 +1696,7 @@
         const textarea = document.createElement('textarea');
         textarea.className = 'node-text-editor';
         textarea.dir = 'auto';
+        if (node.bare) textarea.placeholder = 'اكتب هنا';
         textarea.value = node.text || '';
         textarea.style.fontSize = `${node.fontSize || 13}px`;
         textarea.style.color = isDark ? pal.text : pal.lightText;
@@ -1755,7 +1842,7 @@
         return { x: cx + node.w / 2, y: cy };
       }
 
-      if (node.shape === 'circle') {
+      if (node.shape === 'circle' && !node.bare) {
         const rx = node.w / 2;
         const ry = node.h / 2;
         const angle = Math.atan2(dy, dx);
@@ -1835,9 +1922,11 @@
         visiblePath.classList.add('edge-visible-line');
         visiblePath.setAttribute('d', d);
         visiblePath.setAttribute('fill', 'none');
-        visiblePath.setAttribute('stroke', selectedEdgeId === edge.id ? '#f43f5e' : '#38bdf8');
-        visiblePath.setAttribute('stroke-width', '2.2');
-        visiblePath.setAttribute('marker-end', 'url(#arrow-head)');
+        const edgeColorKey = selectedEdgeId === edge.id ? 'selected' : (EDGE_COLORS[edge.color] ? edge.color : 'blue');
+        visiblePath.setAttribute('stroke', EDGE_COLORS[edgeColorKey]);
+        visiblePath.setAttribute('stroke-width', edge.style === 'thick' ? '4' : '2.2');
+        if (edge.style === 'dashed') visiblePath.setAttribute('stroke-dasharray', '8 6');
+        visiblePath.setAttribute('marker-end', `url(#arrow-head-${edgeColorKey})`);
         g.appendChild(visiblePath);
 
         if (edge.label && edge.label.trim()) {
@@ -1852,7 +1941,7 @@
           rect.setAttribute('height', boxH);
           rect.setAttribute('rx', '8');
           rect.setAttribute('fill', isDark ? '#0f172a' : '#ffffff');
-          rect.setAttribute('stroke', selectedEdgeId === edge.id ? '#f43f5e' : '#38bdf8');
+          rect.setAttribute('stroke', EDGE_COLORS[edgeColorKey]);
           rect.setAttribute('stroke-width', '1.2');
           g.appendChild(rect);
 
@@ -2293,10 +2382,17 @@
     });
 
     document.getElementById('add-circle-btn').addEventListener('click', () => {
-      spawnNodeInVisibleCenter('circle', '');
+      spawnNodeInVisibleCenter('circle', '', { sub: false });
     });
 
-    document.getElementById('add-child-btn').addEventListener('click', () => {
+    document.getElementById('add-bare-btn').addEventListener('click', () => {
+      spawnNodeInVisibleCenter('rect', '', { bare: true });
+    });
+    document.getElementById('add-bare-hub-btn').addEventListener('click', () => {
+      spawnNodeInVisibleCenter('circle', '', { bare: true, sub: false });
+    });
+
+    function addChildFromSelection(bare) {
       const page = getActivePage();
       // لو ضغطت على عنصر بنفسك: كل ضغطة "فرع" تولّد فرعاً جديداً منه هو
       // لو ما ضغطت: الفرع يتولد من آخر فرع (سلسلة) زي قبل
@@ -2308,9 +2404,12 @@
         return;
       }
       if (!useAnchor) branchAnchor.id = null;
-      spawnChainedChildNode(parent);
+      spawnChainedChildNode(parent, bare);
       branchAnchor.lastChild = useAnchor ? selectedNodeId : null;
-    });
+    }
+    // ضغطة الزر = فرع بشكل. اختصار Tab (ضغطة برمجية) يتبع شكل العنصر الأب
+    document.getElementById('add-child-btn').addEventListener('click', (e) => addChildFromSelection(e.isTrusted ? false : undefined));
+    document.getElementById('add-bare-child-btn').addEventListener('click', () => addChildFromSelection(true));
     nodesLayer.addEventListener('pointerdown', (e) => {
       const el = e.target.closest('.mind-node');
       if (el) { branchAnchor.id = el.dataset.nodeId; branchAnchor.lastChild = null; }
@@ -2975,6 +3074,30 @@
       });
 
       updateUI(); pull();
+    })();
+  
+    // ===== تعديل شكل ولون واتجاه السهم =====
+    (function () {
+      const NAMES = { blue: 'أزرق', green: 'أخضر (يزيد/يسبب)', red: 'أحمر (يثبط/خطر)', orange: 'برتقالي', violet: 'بنفسجي', gray: 'رمادي' };
+      const box = document.getElementById('edge-colors');
+      Object.keys(NAMES).forEach((k) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'edge-swatch'; b.dataset.edgeColor = k; b.title = NAMES[k];
+        b.setAttribute('aria-label', NAMES[k]); b.style.background = EDGE_COLORS[k]; b.style.color = EDGE_COLORS[k];
+        box.appendChild(b);
+      });
+      const current = () => editingEdgeId && getActivePage().edges.find((ed) => ed.id === editingEdgeId);
+      function syncUI() {
+        const ed = current(); if (!ed) return;
+        document.querySelectorAll('[data-edge-style]').forEach((b) => b.classList.toggle('on', (ed.style || 'solid') === b.dataset.edgeStyle));
+        document.querySelectorAll('[data-edge-color]').forEach((b) => b.classList.toggle('on', (ed.color || 'blue') === b.dataset.edgeColor));
+      }
+      function apply(fn) { const ed = current(); if (!ed) return; fn(ed); renderEdges(); saveWorkspace(); syncUI(); }
+      document.querySelectorAll('[data-edge-style]').forEach((b) => b.addEventListener('click', () => apply((ed) => { ed.style = b.dataset.edgeStyle; })));
+      box.addEventListener('click', (e) => { const b = e.target.closest('[data-edge-color]'); if (b) apply((ed) => { ed.color = b.dataset.edgeColor; }); });
+      document.getElementById('reverse-edge-btn').addEventListener('click', () => apply((ed) => { [ed.from, ed.to] = [ed.to, ed.from]; }));
+      const baseOpen = openEdgeModal;
+      openEdgeModal = function (id) { baseOpen(id); syncUI(); };
     })();
   </script>
 </body>
