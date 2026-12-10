@@ -3415,7 +3415,7 @@
           h = Math.ceil(free ? Math.max(node.note ? 150 : RECT_MIN_H, need) : Math.max(node.h, need));
         }
         // أثناء الكتابة تتمدد من المنتصف
-        if (typing) { node.x -= Math.round((w - oldW) / 2); box.style.left = `${node.x}px`; }
+        if (typing) { node.x -= Math.round((w - oldW) / 2); box.style.transform = `translate3d(${node.x}px, ${node.y}px, 0)`; }
         node.w = w; node.h = h; size(w, h);
         return w !== oldW || h !== oldH;
       }
