@@ -319,7 +319,7 @@
     .search-hit{display:block;width:100%;text-align:right;padding:6px 8px;border-radius:8px;font-size:13px}
     .search-hit:hover,.search-hit:focus{background:rgba(56,189,248,.15);outline:none}
     .mind-node.has-img{flex-direction:column;justify-content:flex-start;padding-top:6px;gap:4px}
-    .node-img{width:calc(100% - 12px);border-radius:6px;pointer-events:none;flex-shrink:0;display:block}
+    .node-img{width:calc(100% - 12px);border-radius:6px;pointer-events:auto;cursor:zoom-in;flex-shrink:0;display:block;-webkit-user-drag:none;-webkit-touch-callout:none}
     .mind-node.is-collapsed{border-style:dashed}
     .mind-node.is-collapsed::after{content:attr(data-hidden);position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);background:#7c3aed;color:#fff;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px}
     @media print{.app-header,#pages-sidebar,#mobile-bottom-dock,#status-toast,#search-panel{display:none!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
@@ -421,6 +421,16 @@
     .nx-multi{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #94a3b8;background:transparent;color:inherit;margin-bottom:10px;font-size:16px;line-height:1.7;resize:vertical}
     .nx-hint{font-size:13px;opacity:.7;margin-bottom:8px}
 
+    /* ===== الصور ===== */
+    .nx-lb{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.94);display:flex;overflow:auto;-webkit-overflow-scrolling:touch}
+    .nx-lb img{margin:auto;max-width:96vw;max-height:90vh;object-fit:contain;cursor:zoom-in;border-radius:6px;background:#fff}
+    .nx-lb.zoom img{max-width:none;max-height:none;cursor:zoom-out}
+    .nx-lb .x{position:fixed;top:12px;left:12px;z-index:2;border:0;border-radius:99px;background:#fff;color:#0f172a;font-size:18px;font-weight:900;width:40px;height:40px;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+    .nx-lb .cap{position:fixed;bottom:10px;left:0;right:0;text-align:center;color:#e2e8f0;font-size:12px;pointer-events:none}
+    .img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:8px}
+    .img-grid button{position:relative;border:2px solid #94a3b8;border-radius:10px;padding:0;overflow:hidden;background:#fff;aspect-ratio:1/1}
+    .img-grid img{width:100%;height:100%;object-fit:cover;display:block}
+    .img-grid span{position:absolute;bottom:3px;right:3px;background:#0f172a;color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:1px 7px}
     /* ===== ربط الكلمات ===== */
     .node-text-view{position:absolute;pointer-events:none;overflow:hidden;cursor:default;user-select:none;-webkit-user-select:none;margin:0}
     .mind-node.has-terms textarea.node-text-editor:not(:focus){color:transparent!important;-webkit-text-fill-color:transparent!important}
@@ -724,7 +734,7 @@
       <button id="quiz-btn" type="button" title="وضع الاختبار: إخفاء التفاصيل وكشفها بالضغط (Alt+Q)" class="tool-btn subtle">🧠 اختبار</button>
       <button id="random-btn" type="button" title="انتقل لمفهوم عشوائي لمراجعته (Alt+R)" class="tool-btn subtle">🎲</button>
       <span class="tools-sep" aria-hidden="true"></span>
-      <button id="img-btn" type="button" title="إضافة صورة للمفهوم المحدد (اضغط مرة أخرى للإزالة)" class="tool-btn subtle">🖼 صورة</button>
+      <button id="img-btn" type="button" title="صورة للمفهوم المحدد: ارفع جديدة أو اختر من الصور الموجودة (بدون تكرار المساحة)" class="tool-btn subtle">🖼 صورة</button>
       <input id="node-img-input" type="file" accept="image/*" class="hidden" />
       <select id="template-select" class="page-select" aria-label="قوالب طبية" title="إدراج قالب طبي جاهز"><option value="">📋 قالب</option><option value="disease">مرض</option><option value="drug">دواء</option><option value="symptom">مدخل لعَرَض</option><option value="lab">فحص مخبري</option></select>
       <span class="tools-sep" aria-hidden="true"></span>
@@ -989,6 +999,14 @@
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.pages) || parsed.pages.length === 0) {
         return null;
       }
+      const images = {};
+      const libIn = parsed.images && typeof parsed.images === 'object' ? parsed.images : {};
+      const imgRef = (v) => {
+        if (typeof v !== 'string' || !v) return '';
+        if (v.startsWith('data:image')) { const id = imgHashId(v); images[id] = v; return id; }
+        if (typeof libIn[v] === 'string' && libIn[v].startsWith('data:image')) { images[v] = libIn[v]; return v; }
+        return '';
+      };
       const pages = parsed.pages.map((p, idx) => ({
         id: typeof p.id === 'string' && p.id ? p.id : uid('page'),
         folder: typeof p.folder === 'string' ? p.folder : '',
@@ -1015,7 +1033,7 @@
               colorId: COLOR_PALETTES.some((c) => c.id === n.colorId) ? n.colorId : 'slate',
               text: typeof n.text === 'string' ? n.text : '',
               collapsed: !!n.collapsed,
-              img: typeof n.img === 'string' && n.img.startsWith('data:image') ? n.img : '',
+              img: imgRef(n.img),
               imgR: Number.isFinite(n.imgR) ? n.imgR : 0
             }))
           : [],
@@ -1048,7 +1066,7 @@
           };
         });
       }
-      return { activePageId, pages, folders, terms };
+      return { activePageId, pages, folders, terms, images };
     }
 
     function loadWorkspace() {
@@ -1063,11 +1081,29 @@
       }
     }
 
+    // ---- مكتبة الصور: كل صورة تتخزن مرة واحدة وتتشارك بين أي عدد من العقد ----
+    function imgHashId(s) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0, ch; i < s.length; i++) { ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return 'im_' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + s.length.toString(36);
+    }
+    function imgPut(url) { workspace.images = workspace.images || {}; const id = imgHashId(url); workspace.images[id] = url; return id; }
+    function imgSrc(v) { if (!v) return ''; if (v.startsWith('data:image')) return v; return (workspace.images || {})[v] || ''; }
+    function pruneImages() {
+      if (!workspace.images) return;
+      const used = new Set();
+      workspace.pages.forEach((p) => p.nodes.forEach((n) => { if (n.img) used.add(n.img); }));
+      Object.keys(workspace.images).forEach((id) => { if (!used.has(id)) delete workspace.images[id]; });
+    }
     function saveWorkspace() {
       try {
+        pruneImages();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
       } catch (err) {
         console.warn('Workspace save error:', err);
+        try { showToast('⚠ المساحة امتلأت وآخر تعديل ما اتحفظ. صدّر نسخة احتياطية وقلّل الصور'); } catch (e2) {}
       }
     }
 
@@ -2930,7 +2966,7 @@
           if (n.img) {
             el.classList.add('has-img');
             const img = document.createElement('img');
-            img.className = 'node-img'; img.src = n.img; img.alt = '';
+            img.className = 'node-img'; img.src = imgSrc(n.img); img.alt = ''; img.draggable = false;
             el.prepend(img);
           }
         });
@@ -2955,6 +2991,7 @@
       document.getElementById('img-btn').addEventListener('click', () => {
         const n = selNode();
         if (!n) { showToast('اختر مفهوماً أولاً لإضافة صورة له'); return; }
+        if (window.__nxImgPick) { window.__nxImgPick(n); return; }
         if (n.img) {
           if (confirm('إزالة الصورة من هذا المفهوم؟')) { n.h = Math.max(RECT_MIN_H, n.h - Math.round((n.w - 12) * (n.imgR || 0.6))); n.img = ''; refresh(); }
           return;
@@ -2968,10 +3005,13 @@
         reader.onload = () => {
           const im = new Image();
           im.onload = () => {
-            const scale = Math.min(1, 520 / im.width), c = document.createElement('canvas');
+            const scale = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
             c.width = Math.round(im.width * scale); c.height = Math.round(im.height * scale);
             c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-            n.img = c.toDataURL('image/jpeg', 0.78); n.imgR = c.height / c.width;
+            const url = c.toDataURL('image/jpeg', 0.76), existed = !!(workspace.images && workspace.images[imgHashId(url)]);
+            if (n.img) n.h = Math.max(RECT_MIN_H, n.h - Math.round((n.w - 12) * (n.imgR || 0.6)));
+            n.img = imgPut(url); n.imgR = c.height / c.width;
+            if (existed) showToast('الصورة موجودة من قبل، استُخدمت نفس النسخة بدون تكرار ✓');
             n.shape = 'rect'; n.w = Math.max(n.w, 240);
             n.h = Math.max(n.h, RECT_MIN_H) + Math.round((n.w - 12) * n.imgR);
             refresh(); selectNode(n.id);
@@ -4160,6 +4200,74 @@
         if (!fresh) { openTermIndex(); return; }
         openTermDialog(lastSel.text);
       });
+
+
+      // ---- الصور: تكبير بالضغط + اختيار صورة موجودة بدون تكرار ----
+      const imgFile = document.getElementById('node-img-input');
+      const countUse = (id) => workspace.pages.reduce((s, p) => s + p.nodes.filter((n) => n.img === id).length, 0);
+      function openLightbox(srcUrl, caption) {
+        if (!srcUrl) return;
+        const lb = el('div', 'nx-lb'), im = el('img'), x = el('button', 'x', '✕');
+        im.src = srcUrl; im.alt = '';
+        const done = () => { lb.remove(); document.removeEventListener('keydown', onKey, true); };
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } };
+        document.addEventListener('keydown', onKey, true);
+        x.addEventListener('click', (e) => { e.stopPropagation(); done(); });
+        im.addEventListener('click', (e) => { e.stopPropagation(); lb.classList.toggle('zoom'); });
+        lb.addEventListener('click', done);
+        lb.append(im, x);
+        if (caption) lb.appendChild(el('div', 'cap', caption));
+        document.body.appendChild(lb);
+      }
+      let imgDown = null;
+      nodesLayer.addEventListener('pointerdown', (e) => {
+        const t = e.target;
+        imgDown = t && t.classList && t.classList.contains('node-img') ? { x: e.clientX, y: e.clientY, t: Date.now(), src: t.src, id: t.closest('.mind-node').dataset.nodeId } : null;
+      }, true);
+      window.addEventListener('pointerup', (e) => {
+        const d = imgDown; imgDown = null;
+        if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || Date.now() - d.t > 700) return;
+        const n = getActivePage().nodes.find((x) => x.id === d.id);
+        openLightbox(d.src, n ? label(n).slice(0, 80) : '');
+      });
+      function assignImage(n, id) {
+        const url = (workspace.images || {})[id]; if (!url) return;
+        const im = new Image();
+        im.onload = () => {
+          if (n.img) n.h = Math.max(RECT_MIN_H, n.h - Math.round((n.w - 12) * (n.imgR || 0.6)));
+          n.img = id; n.imgR = im.naturalHeight / im.naturalWidth;
+          n.shape = 'rect'; n.w = Math.max(n.w, 240);
+          n.h = Math.max(n.h, RECT_MIN_H) + Math.round((n.w - 12) * n.imgR);
+          close(); refresh(); selectNode(n.id);
+          showToast('تمت إضافة الصورة بدون تكرار المساحة ✓');
+        };
+        im.src = url;
+      }
+      window.__nxImgPick = (n) => {
+        const ids = Object.keys(workspace.images || {}).filter((id) => id !== n.img);
+        openSheet('🖼 صورة للمفهوم', '', (list) => {
+          list.appendChild(row('📷 رفع صورة جديدة من الجهاز', n.img ? 'بتستبدل الصورة الحالية' : '', () => { close(); imgFile.value = ''; imgFile.click(); }));
+          if (n.img) {
+            list.appendChild(row('🔍 تكبير الصورة الحالية', '', () => { close(); openLightbox(imgSrc(n.img), label(n).slice(0, 80)); }));
+            list.appendChild(row('🗑 إزالة الصورة من هذا المفهوم', 'الصورة تفضل في باقي المواضيع اللي بتستخدمها', () => {
+              n.h = Math.max(RECT_MIN_H, n.h - Math.round((n.w - 12) * (n.imgR || 0.6))); n.img = '';
+              close(); refresh();
+            }));
+          }
+          if (ids.length) {
+            list.appendChild(el('p', 'nx-hint', 'أو اختر صورة موجودة (بتتشارك من غير ما تتكرر في المساحة):'));
+            const grid = el('div', 'img-grid');
+            ids.forEach((id) => {
+              const b = el('button'), im = el('img');
+              im.src = workspace.images[id]; im.alt = ''; b.title = `مستخدمة في ${countUse(id)} مفهوم`;
+              b.append(im, el('span', '', String(countUse(id))));
+              b.addEventListener('click', () => assignImage(n, id));
+              grid.appendChild(b);
+            });
+            list.appendChild(grid);
+          }
+        });
+      };
 
       const termBaseRender = renderNodes;
       renderNodes = function () {
