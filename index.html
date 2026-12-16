@@ -3113,6 +3113,9 @@
     // ===== مزامنة سحابية عبر Supabase (بدون حسابات، برمز مزامنة سري) =====
     (function () {
       const CFG = 'nexusmed_sync_cfg', LU = 'nexusmed_local_updated';
+      const DELAY = 800 * 1000, DIRTY = 'nexusmed_dirty_at'; // الرفع بعد 800 ثانية من آخر تعديل
+      const dirtyAt = () => +localStorage.getItem(DIRTY) || 0;
+      const due = () => { const d = dirtyAt(); return !!d && Date.now() - d >= DELAY; };
       let sb = null, timer = null, busy = false;
       const panel = document.getElementById('tools-panel');
       const btn = document.createElement('button');
@@ -3181,15 +3184,18 @@
         const cfg = getCfg();
         if (!cfg || busy || !(await connect())) return;
         busy = true; setStatus('⏳', 'جاري الرفع');
+        const mark = localStorage.getItem(DIRTY);
         const t = +localStorage.getItem(LU) || Date.now();
         const { error } = await sb.rpc('nexus_put', { p_code: cfg.c, p_data: { workspace, dict: customDictionary }, p_updated: new Date(t).toISOString() });
         busy = false;
-        if (error) { setStatus('⚠️', 'فشل الرفع'); msg('خطأ: ' + error.message); timer = setTimeout(push, 15000); }
-        else setStatus('✅', 'متزامن');
+        if (error) { setStatus('⚠️', 'فشل الرفع'); msg('خطأ: ' + error.message); timer = setTimeout(push, 60000); }
+        else { if (localStorage.getItem(DIRTY) === mark) localStorage.removeItem(DIRTY); setStatus(timer ? '●' : '✅', timer ? 'تغييرات لم تُرفع' : 'متزامن'); }
       }
-      async function pull() {
+      const PULL_GAP = 10 * 60 * 1000; let lastPull = 0; // القراءة التلقائية مرة كل 10 دقايق كحد أقصى
+      async function pull(force) {
         const cfg = getCfg();
-        if (!cfg || busy || timer || !(await connect())) return;
+        if (!cfg || busy || timer || (!force && Date.now() - lastPull < PULL_GAP) || !(await connect())) return;
+        lastPull = Date.now();
         setStatus('⏳', 'جاري التحقق');
         const { data, error } = await sb.rpc('nexus_get', { p_code: cfg.c });
         if (error) { setStatus('⚠️', 'خطأ'); msg('خطأ: ' + error.message); return; }
@@ -3223,16 +3229,18 @@
         }
         localStorage.setItem(LU, String(Date.now()));
         if (!getCfg()) return;
+        localStorage.setItem(DIRTY, String(Date.now()));
         setStatus('●', 'تغييرات لم تُرفع');
-        clearTimeout(timer); timer = setTimeout(push, 2000);
+        clearTimeout(timer); timer = setTimeout(push, DELAY);
       }
       const baseSave = saveWorkspace;
       saveWorkspace = function () { baseSave(); schedule(); };
       const baseDict = saveDictionary;
       saveDictionary = function (list) { baseDict(list); schedule(true); };
 
-      window.addEventListener('focus', () => pull());
-      document.addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); });
+      // المؤقت ممكن يتأخر لو الصفحة كانت في الخلفية: أول ما ترجع، لو الوقت خلص نرفع
+      window.addEventListener('focus', () => { if (getCfg() && due() && !busy) push(); else pull(); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && getCfg() && due() && !busy) push(); });
 
       btn.addEventListener('click', () => { modal.classList.remove('hidden'); msg(''); updateUI(); });
       $('sb-close').addEventListener('click', () => modal.classList.add('hidden'));
@@ -3249,20 +3257,25 @@
         const cfg = decode($('sb-paste').value);
         if (!cfg) { msg('الرمز غير صحيح. انسخه كامل من الجهاز التاني.'); return; }
         localStorage.setItem(CFG, JSON.stringify(cfg)); localStorage.setItem(LU, '0'); sb = null;
-        msg('جاري التحميل…'); await pull(); updateUI(); msg('تم ربط الجهاز ✓ نسختك المحلية القديمة محفوظة في "استرجاع النسخة السابقة".');
+        msg('جاري التحميل…'); await pull(true); updateUI(); msg('تم ربط الجهاز ✓ نسختك المحلية القديمة محفوظة في "استرجاع النسخة السابقة".');
       });
       $('sb-copy').addEventListener('click', async () => {
         try { await navigator.clipboard.writeText($('sb-code').value); msg('تم نسخ الرمز ✓'); }
         catch (e) { $('sb-code').select(); msg('حدد الرمز وانسخه يدوياً'); }
       });
-      $('sb-now').addEventListener('click', async () => { if (timer) await push(); await pull(); msg('تمت المزامنة'); });
+      $('sb-now').addEventListener('click', async () => { if (timer) await push(); await pull(true); msg('تمت المزامنة'); });
       $('sb-off').addEventListener('click', async () => {
         if (!confirm('فصل هذا الجهاز عن المزامنة؟ خرائطك تفضل محفوظة فيه.')) return;
         if (timer) await push();
         localStorage.removeItem(CFG); sb = null; updateUI(); msg('تم الفصل.');
       });
 
-      updateUI(); pull();
+      updateUI();
+      // لو الصفحة اتقفلت قبل ما ينتهي الوقت: التغييرات محفوظة محلياً، وبنكمل العد من وين وقفنا
+      if (getCfg() && dirtyAt()) {
+        setStatus('●', 'تغييرات لم تُرفع');
+        clearTimeout(timer); timer = setTimeout(push, Math.max(0, DELAY - (Date.now() - dirtyAt())));
+      } else pull();
     })();
   
     // ===== تعديل شكل ولون واتجاه السهم =====
@@ -3472,6 +3485,7 @@
       function fitNode(node, box, typing) {
         const t = box.querySelector('textarea');
         if (!t || node.img || !node.text.trim() || !box.offsetWidth) return false;
+        if (node.note) { box.classList.remove('shape-rect'); box.classList.add('note'); }
         const cs = getComputedStyle(t);
         pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
         const widest = (parts) => Math.ceil(Math.max(0, ...parts.map((x) => pen.measureText(x).width)));
@@ -3480,7 +3494,7 @@
         const free = typing && !node.manual;
         const oldW = node.w, oldH = node.h;
         const size = (w, h) => { box.style.width = `${w}px`; box.style.height = `${h}px`; };
-        const textHeight = () => { t.style.height = '0px'; const sh = t.scrollHeight; t.style.height = ''; return sh; };
+        const textHeight = () => { t.style.setProperty('height', '0px', 'important'); const sh = t.scrollHeight; t.style.height = ''; return sh; };
         let w, h;
         if (circle) {
           const base = free ? (isSubCircle(getActivePage(), node) ? CIRCLE_MIN_W : 148) : node.w;
