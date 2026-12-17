@@ -1039,6 +1039,17 @@
       }
     }
 
+    function sanitizeNodeNotes(v) {
+      if (!v || typeof v !== 'object') return undefined;
+      const out = {};
+      Object.keys(v).forEach((k) => {
+        const x = v[k];
+        if (!k || !x || typeof x !== 'object' || typeof x.note !== 'string' || !x.note.trim()) return;
+        out[k] = { label: typeof x.label === 'string' && x.label.trim() ? x.label.trim() : k, note: x.note };
+      });
+      return Object.keys(out).length ? out : undefined;
+    }
+
     function sanitizeWorkspaceData(parsed) {
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.pages) || parsed.pages.length === 0) {
         return null;
@@ -1079,7 +1090,8 @@
               text: typeof n.text === 'string' ? n.text : '',
               collapsed: !!n.collapsed,
               img: imgRef(n.img),
-              imgR: Number.isFinite(n.imgR) ? n.imgR : 0
+              imgR: Number.isFinite(n.imgR) ? n.imgR : 0,
+              notes: sanitizeNodeNotes(n.notes)
             }))
           : [],
         edges: Array.isArray(p.edges)
@@ -1111,6 +1123,31 @@
           };
         });
       }
+      // ترحيل لمرة واحدة: الملاحظات القديمة كانت عامة (تظهر في أي مكان تتكتب فيه الكلمة)،
+      // دلوقتي كل ملاحظة بتتخزن جوة العنصر اللي فيه الكلمة، في أول مكان ظهرت فيه فقط
+      Object.keys(terms).forEach((k) => {
+        const t = terms[k];
+        if (!t.note || !t.note.trim()) return;
+        let rx;
+        try { rx = new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'), 'giu'); } catch (e) { return; }
+        const isW = (c) => !!c && /[\p{L}\p{N}_]/u.test(c);
+        let done = false;
+        for (const p of pages) {
+          for (const n of p.nodes) {
+            rx.lastIndex = 0; let m;
+            while ((m = rx.exec(n.text))) {
+              const st = m.index, en = st + m[0].length;
+              if (isW(n.text[st - 1]) || isW(n.text[en])) { rx.lastIndex = st + 1; continue; }
+              n.notes = n.notes || {};
+              if (!n.notes[k]) n.notes[k] = { label: t.label, note: t.note };
+              done = true; break;
+            }
+            if (done) break;
+          }
+          if (done) break;
+        }
+        if (done) { t.note = ''; if (!t.pageId) delete terms[k]; }
+      });
       const folderColors = {};
       if (parsed.folderColors && typeof parsed.folderColors === 'object') {
         Object.keys(parsed.folderColors).forEach((k) => {
@@ -4011,18 +4048,26 @@
       const termHistory = [];
       let viaTerm = false, rxCache = { sig: null, rx: null };
       const pageOf = (id) => id ? workspace.pages.find((p) => p.id === id) : null;
-      function termRx() {
-        const keys = Object.keys(T()).sort((a, b) => b.length - a.length);
+      const rxMap = new Map();
+      const localNote = (node, key) => (node && node.notes && node.notes[key]) || null;
+      function termRx(node) {
+        const set = new Set(Object.keys(T()).filter((k) => T()[k].pageId));
+        if (node && node.notes) Object.keys(node.notes).forEach((k) => set.add(k));
+        const keys = [...set].sort((a, b) => b.length - a.length);
+        if (!keys.length) return null;
         const sig = keys.join('\u0001');
-        if (rxCache.sig !== sig) {
+        let rx = rxMap.get(sig);
+        if (!rx) {
           const esc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
-          rxCache = { sig, rx: keys.length ? new RegExp(keys.map(esc).join('|'), 'giu') : null };
+          rx = new RegExp(keys.map(esc).join('|'), 'giu');
+          if (rxMap.size > 300) rxMap.clear();
+          rxMap.set(sig, rx);
         }
-        return rxCache.rx;
+        return rx;
       }
       // يقسم النص لأجزاء عادية وأجزاء كلمات مربوطة
-      function termSegments(text) {
-        const rx = termRx();
+      function termSegments(text, node) {
+        const rx = termRx(node);
         if (!rx || !text) return null;
         rx.lastIndex = 0;
         const out = []; let last = 0, m;
@@ -4037,23 +4082,25 @@
         if (last < text.length) out.push({ t: text.slice(last) });
         return out;
       }
-      // الكلمة تظهر مربوطة لو فيها خريطة في صفحة تانية أو ملاحظة
       const nodeTarget = (t) => {
         const p = pageOf(t.pageId), n = p && t.nodeId ? p.nodes.find((x) => x.id === t.nodeId) : null;
         return n ? { p, n } : null;
       };
-      const termKind = (key, nodeId) => {
-        const t = T()[key]; if (!t) return '';
-        const tn = nodeTarget(t);
-        if (tn) return tn.n.id !== nodeId ? 'word' : (t.note ? 'note' : '');
-        const target = pageOf(t.pageId);
-        if (target && target.id !== workspace.activePageId) return 'map';
-        return t.note ? 'note' : '';
+      // الخريطة/الكلمة المربوطة عامة، أما الملاحظة فمحلية: بتظهر بس في العنصر اللي كتبتها فيه
+      const termKind = (key, node) => {
+        const t = T()[key];
+        if (t && t.pageId) {
+          const tn = nodeTarget(t);
+          if (tn) { if (!node || tn.n.id !== node.id) return 'word'; }
+          else { const target = pageOf(t.pageId); if (target && target.id !== workspace.activePageId) return 'map'; }
+        }
+        const ln = localNote(node, key);
+        return ln && (ln.note || '').trim() ? 'note' : '';
       };
       function occurrences(key) {
         const res = [];
         workspace.pages.forEach((p) => p.nodes.forEach((n) => {
-          const segs = termSegments(n.text);
+          const segs = termSegments(n.text, n);
           if (segs && segs.some((s) => s.key === key)) res.push({ p, n });
         }));
         return res;
@@ -4064,8 +4111,8 @@
         const ta = box.querySelector('textarea.node-text-editor');
         if (!ta) return;
         let view = box.querySelector('.node-text-view');
-        const segs = termSegments(node.text);
-        if (!segs || !segs.some((s) => s.key && termKind(s.key, node.id))) {
+        const segs = termSegments(node.text, node);
+        if (!segs || !segs.some((s) => s.key && termKind(s.key, node))) {
           if (view) view.remove();
           box.classList.remove('has-terms');
           return;
@@ -4073,7 +4120,7 @@
         if (!view) { view = el('div', 'node-text-editor node-text-view'); view.dir = 'auto'; ta.after(view); }
         view.textContent = '';
         segs.forEach((s) => {
-          const kind = s.key ? termKind(s.key, node.id) : '';
+          const kind = s.key ? termKind(s.key, node) : '';
           if (!kind) { view.appendChild(document.createTextNode(s.t)); return; }
           const a = el('span', `term-link ${kind}`, s.t);
           a.dataset.term = s.key;
@@ -4092,7 +4139,9 @@
         if (!a) return;
         e.stopPropagation();
         if (e.altKey && !reading()) { const t = T()[a.dataset.term]; openTermDialog(t ? t.label : a.textContent); return; }
-        openTerm(a.dataset.term, a.getBoundingClientRect());
+        const mn = a.closest('.mind-node');
+        const hostNode = mn ? getActivePage().nodes.find((n) => n.id === mn.dataset.nodeId) : null;
+        openTerm(a.dataset.term, a.getBoundingClientRect(), hostNode);
       });
       nodesLayer.addEventListener('dblclick', (e) => {
         const a = e.target.closest && e.target.closest('.term-link');
@@ -4110,21 +4159,27 @@
       });
 
       // التنقل: كلمة ← خريطتها، ورجوع
-      function openTerm(key, rect) {
-        const t = T()[key]; if (!t) return;
-        const tn = nodeTarget(t);
-        if (tn) {
-          termHistory.push({ pageId: workspace.activePageId, nodeId: selectedNodeId });
-          viaTerm = true; try { jump(tn.p, tn.n); } finally { viaTerm = false; }
-          return;
+      function openTerm(key, rect, node) {
+        const t = T()[key];
+        if (t && t.pageId) {
+          const tn = nodeTarget(t);
+          if (tn) {
+            if (!node || tn.n.id !== node.id) {
+              termHistory.push({ pageId: workspace.activePageId, nodeId: selectedNodeId });
+              viaTerm = true; try { jump(tn.p, tn.n); } finally { viaTerm = false; }
+              return;
+            }
+          } else {
+            const target = pageOf(t.pageId);
+            if (target && target.id !== workspace.activePageId) {
+              termHistory.push({ pageId: workspace.activePageId, nodeId: selectedNodeId });
+              viaTerm = true; try { switchToPage(target.id); } finally { viaTerm = false; }
+              return;
+            }
+          }
         }
-        const target = pageOf(t.pageId);
-        if (target && target.id !== workspace.activePageId) {
-          termHistory.push({ pageId: workspace.activePageId, nodeId: selectedNodeId });
-          viaTerm = true; try { switchToPage(target.id); } finally { viaTerm = false; }
-          return;
-        }
-        if (rect) openNotePop(key, rect); else openTermSheet(key);
+        if (localNote(node, key)) { openNotePop(key, rect || null, node); return; }
+        if (t) openTermSheet(key);
       }
       function termBack() {
         const h = termHistory.pop(); if (!h) return;
@@ -4164,26 +4219,6 @@
             go.style.marginBottom = '10px'; go.addEventListener('click', () => { close(); openTerm(key); });
             list.appendChild(go);
           }
-          const nh = el('div'); nh.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin:6px 0';
-          nh.appendChild(el('strong', '', '📝 الملاحظة'));
-          const edBtn = el('button', 'tool-btn subtle', '✎ تعديل');
-          if (!reading()) nh.appendChild(edBtn);
-          list.appendChild(nh);
-          const nview = el('div'); nview.dir = 'auto';
-          nview.style.cssText = 'white-space:pre-wrap;line-height:1.7;padding:8px 10px;border-radius:10px;background:rgba(249,115,22,.16);margin-bottom:10px;min-height:38px';
-          const area = el('textarea', 'nx-ta'); area.rows = 5; area.dir = 'auto'; area.value = t.note || '';
-          area.placeholder = 'اكتب ملاحظاتك عن الكلمة…'; area.style.display = 'none';
-          area.addEventListener('input', () => { t.note = area.value; saveWorkspace(); });
-          const paintNote = () => { nview.textContent = t.note || 'ما في ملاحظة'; };
-          paintNote();
-          let editingNote = false;
-          edBtn.addEventListener('click', () => {
-            editingNote = !editingNote;
-            area.style.display = editingNote ? '' : 'none'; nview.style.display = editingNote ? 'none' : '';
-            edBtn.textContent = editingNote ? '✔ تم' : '✎ تعديل';
-            if (editingNote) area.focus(); else { paintNote(); renderNodes(); renderEdges(); }
-          });
-          list.append(nview, area);
           if (!reading()) {
             const edit = el('button', 'tool-btn subtle', '✎ تعديل الربط');
             edit.addEventListener('click', () => openTermDialog(t.label));
@@ -4222,7 +4257,7 @@
         openSheet(`🔖 اربط «${word}» بكلمة…`, 'اكتب جزء من الكلمة اللي داير تربط بيها…', (list, q) => {
           if (!q) {
             list.appendChild(row(`＋ خريطة جديدة باسم «${word}»`, '', () => { close(); quickMap(word); }));
-            list.appendChild(row('📝 ملاحظة فقط (بدون ربط بكلمة)', '', () => { close(); quickNote(word, null); }));
+            list.appendChild(row('📝 ملاحظة فقط (بدون ربط بكلمة)', '', () => { close(); quickNote(word, null, srcNode); }));
             if (T()[key]) list.appendChild(row('✖ فك الربط', '', () => { delete T()[key]; saveWorkspace(); close(); renderNodes(); renderEdges(); showToast('تم فك الربط'); }));
           }
           const items = [];
@@ -4293,9 +4328,9 @@
       // اختيار كلمة داخل عنصر ← زر عائم 🔖، أو زر الشريط
       let lastSel = null;
       const chip = el('div', 'term-chip hidden'); body.appendChild(chip);
-      const chipBtn = (cls, text, title, fn) => { const b = el('button', cls, text); b.title = title; chip.appendChild(b); b.addEventListener('click', () => { const text = lastSel ? lastSel.text : '', r = chip.getBoundingClientRect(); chip.classList.add('hidden'); fn(text, r); }); };
+      const chipBtn = (cls, text, title, fn) => { const b = el('button', cls, text); b.title = title; chip.appendChild(b); b.addEventListener('click', () => { const text = lastSel ? lastSel.text : '', r = chip.getBoundingClientRect(); chip.classList.add('hidden'); fn(text, r, lastSel ? lastSel.nodeId : null); }); };
       chipBtn('', '🗺 خريطة', 'ربط فوري بخريطة باسم الكلمة (Alt+M)', (text) => quickMap(text));
-      chipBtn('n', '📝 ملاحظة', 'اكتب ملاحظة صغيرة للكلمة (Alt+N)', (text, r) => quickNote(text, r));
+      chipBtn('n', '📝 ملاحظة', 'اكتب ملاحظة صغيرة للكلمة (Alt+N)', (text, r, nid) => quickNote(text, r, nid));
       chipBtn('m', '⋯', 'خيارات أكثر (ربط بخريطة موجودة…)', (text) => openTermDialog(text));
       chip.addEventListener('pointerdown', (e) => e.preventDefault());
       // ربط فوري بدون قوائم
@@ -4310,47 +4345,48 @@
         showToast(reused ? `تم الربط بخريطة «${topicTitle(page)}» ✓` : `تم الربط ✓ اضغط الكلمة لفتح خريطتها`);
       }
       const pop = el('div', 'term-pop hidden'); body.appendChild(pop);
-      let popKey = null, popKind = '';
+      let popKey = null, popNode = null, popKind = '';
       function closePop() {
         if (!popKey) { pop.classList.add('hidden'); return; }
-        const key = popKey, t = T()[key]; popKey = null; pop.classList.add('hidden');
-        if (t && !(t.note || '').trim() && !pageOf(t.pageId)) delete T()[key];
+        const key = popKey, node = popNode; popKey = null; popNode = null; pop.classList.add('hidden');
+        const ln = localNote(node, key);
+        if (ln && !(ln.note || '').trim()) { delete node.notes[key]; if (!Object.keys(node.notes).length) delete node.notes; }
         saveWorkspace();
-        if (termKind(key) !== popKind) setTimeout(() => { renderNodes(); renderEdges(); }, 0);
+        if (termKind(key, node) !== popKind) setTimeout(() => { renderNodes(); renderEdges(); }, 0);
       }
-      function openNotePop(key, rect) {
+      function openNotePop(key, rect, node) {
         closePop();
-        const t = T()[key]; if (!t) return;
-        popKey = key; popKind = termKind(key); pop.textContent = '';
-        let editing = !reading() && !(t.note || '').trim();
+        const ln = localNote(node, key); if (!ln) return;
+        popKey = key; popNode = node; popKind = termKind(key, node); pop.textContent = '';
+        let editing = !reading() && !(ln.note || '').trim();
         const head = el('div', 'h'), ed = el('button', 'ed', '');
-        head.appendChild(el('span', '', `📝 ${t.label}`));
+        head.appendChild(el('span', '', `📝 ${ln.label}`));
         if (!reading()) head.appendChild(ed);
         const nb = el('div', 'nb'), ta = el('textarea');
-        ta.rows = 3; ta.dir = 'auto'; ta.value = t.note || ''; ta.placeholder = 'اكتب الملاحظة…';
+        ta.rows = 3; ta.dir = 'auto'; ta.value = ln.note || ''; ta.placeholder = 'اكتب الملاحظة…';
         nb.dir = 'auto';
-        ta.addEventListener('input', () => { t.note = ta.value; saveWorkspace(); });
+        ta.addEventListener('input', () => { ln.note = ta.value; saveWorkspace(); });
         const paint = () => {
-          nb.textContent = t.note || '';
+          nb.textContent = ln.note || '';
           nb.style.display = editing ? 'none' : ''; ta.style.display = editing ? '' : 'none';
           ed.textContent = editing ? '✔' : '✎'; ed.title = editing ? 'تم' : 'تعديل الملاحظة';
           if (editing) ta.focus();
         };
         ed.addEventListener('click', () => {
           editing = !editing;
-          if (!editing && !(t.note || '').trim()) { closePop(); return; }
+          if (!editing && !(ln.note || '').trim()) { closePop(); return; }
           paint();
         });
         ta.addEventListener('keydown', (e) => {
           if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
             e.preventDefault();
-            if ((t.note || '').trim()) { editing = false; paint(); } else closePop();
+            if ((ln.note || '').trim()) { editing = false; paint(); } else closePop();
           }
         });
-        const r = el('div', 'r'), ok = el('button', '', 'إغلاق'), more = el('button', 'm', '⋯ تفاصيل');
+        const r = el('div', 'r'), ok = el('button', '', 'إغلاق'), del = el('button', 'm', '🗑 حذف');
         ok.addEventListener('click', closePop);
-        more.addEventListener('click', () => { closePop(); openTermSheet(key); });
-        r.append(ok, more);
+        del.addEventListener('click', () => { ln.note = ''; closePop(); });
+        if (reading()) r.append(ok); else r.append(ok, del);
         pop.append(head, nb, ta, r);
         pop.classList.remove('hidden');
         paint();
@@ -4360,10 +4396,15 @@
         if (top + h > window.innerHeight - 8) top = Math.max(8, (rect ? rect.top : 80) - h - 8);
         pop.style.left = `${left}px`; pop.style.top = `${top}px`;
       }
-      function quickNote(text, rect) {
+      // الملاحظة تتخزن جوة العنصر اللي فيه الكلمة فقط
+      function quickNote(text, rect, nodeId) {
         const key = norm(text); if (!key) return;
-        if (!T()[key]) T()[key] = { label: text.replace(/\s+/g, ' ').trim(), pageId: '', note: '' };
-        openNotePop(key, rect);
+        const id = nodeId || (lastSel && lastSel.nodeId);
+        const node = id ? getActivePage().nodes.find((n) => n.id === id) : null;
+        if (!node) { showToast('حدد الكلمة داخل عنصر أولاً'); return; }
+        node.notes = node.notes || {};
+        if (!node.notes[key]) node.notes[key] = { label: text.replace(/\s+/g, ' ').trim(), note: '' };
+        openNotePop(key, rect, node);
       }
       document.addEventListener('pointerdown', (e) => { if (popKey && !pop.contains(e.target)) closePop(); }, true);
       document.addEventListener('keydown', (e) => {
@@ -4375,7 +4416,7 @@
         if (e.code === 'KeyM') { e.preventDefault(); chip.classList.add('hidden'); quickMap(text); }
         else if (e.code === 'KeyN') {
           e.preventDefault(); chip.classList.add('hidden');
-          quickNote(text, a.closest('.mind-node').getBoundingClientRect());
+          quickNote(text, a.closest('.mind-node').getBoundingClientRect(), a.closest('.mind-node').dataset.nodeId);
         }
       });
       document.addEventListener('selectionchange', () => {
