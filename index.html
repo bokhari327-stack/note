@@ -407,18 +407,47 @@
     .nx-row small{opacity:.65}
     .nx-line{display:flex;align-items:center;gap:3px;min-height:38px;border-bottom:1px solid rgba(148,163,184,.18)}
     .nx-name{border:0;background:transparent;color:inherit;flex:1;min-width:0;text-align:right;font-size:14px;padding:6px 4px;overflow-wrap:anywhere}
-    /* القسم = صندوق ملوّن واضح، رأسه شريط كامل بلون ثابت وخط كبير، والمواضيع جواه */
+    .nx-tools{flex-wrap:wrap}
+    .nx-pills{display:inline-flex;gap:6px;margin-inline-start:10px;vertical-align:middle}
+    .nx-pill{background:rgba(255,255,255,.26);color:#fff;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:800;text-shadow:none;white-space:nowrap}
+    .nx-pill.empty{background:rgba(0,0,0,.28);font-weight:600}
+    .nx-fbox.nx-empty{opacity:.6}
+    .nx-line.nx-now{background:rgba(14,165,233,.18);border-radius:10px}
+    .nx-ago{opacity:.65;font-size:11px;margin-inline-start:8px;font-weight:500}
+    .nx-mini.danger{background:rgba(225,29,72,.16);margin-inline-end:16px}
+    @media (max-width:640px){
+      .nx-fbox.nx-b1,.nx-fbox.nx-b2,.nx-fbox.nx-b3{margin:8px 4px}
+      .nx-fbox>.nx-line:not(.nx-folder){padding-inline:6px}
+    }
+    @media (pointer:coarse){
+      .nx-mini{min-width:42px;height:42px;font-size:15px;border-radius:10px}
+      .nx-line{gap:6px;min-height:48px}
+    }
+    .nx-total{opacity:.78;font-weight:700;font-size:.7em;margin-inline-start:6px}
+    .nx-line[draggable=true]{cursor:grab}
+    .nx-folder.drop-hot{outline:3px dashed #fff;outline-offset:-6px;filter:brightness(1.2)}
+    .nx-root-drop{display:none;margin:10px 0;padding:16px;border:2px dashed #94a3b8;border-radius:12px;text-align:center;font-weight:800;opacity:.85}
+    .nx-root-drop.drop-hot{background:rgba(148,163,184,.25)}
+    .nx-sheet.dragging-on .nx-root-drop{display:block}
+    .col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin:10px 0}
+    .col-grid button{height:52px;border:3px solid transparent;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+    .col-grid button.cur{border-color:#fff;outline:3px solid #0ea5e9}
+    /* القسم = صندوق ملوّن؛ كل مستوى له لون مختلف تماماً وحجم عنوان أصغر بالتدرج */
     .nx-fbox{margin:12px 0;border-radius:16px;border:2px solid var(--fc);overflow:hidden;box-shadow:0 4px 12px -6px rgba(0,0,0,.35)}
-    .nx-fbox.nx-b0{--fc:#4f46e5;background:rgba(79,70,229,.07)}
-    .nx-fbox.nx-b1{--fc:#7c3aed;background:rgba(124,58,237,.07);margin:10px 8px}
-    .nx-fbox.nx-b2{--fc:#0284c7;background:rgba(2,132,199,.07);margin:10px 8px}
-    .nx-folder{min-height:56px;margin:0;border-bottom:0;border-radius:0;background:var(--fc);padding-inline:8px}
-    .nx-folder.nx-d0{background:linear-gradient(90deg,#4338ca,#6366f1)}
-    .nx-folder.nx-d1{min-height:50px;background:linear-gradient(90deg,#6d28d9,#8b5cf6)}
-    .nx-folder.nx-d2{min-height:46px;background:linear-gradient(90deg,#0369a1,#0ea5e9)}
-    .nx-folder .nx-name{color:#fff;font-size:19px;font-weight:900;letter-spacing:.3px;padding:12px 6px;text-shadow:0 1px 2px rgba(0,0,0,.25)}
-    .nx-folder.nx-d1 .nx-name{font-size:17px;padding:10px 6px}
-    .nx-folder.nx-d2 .nx-name{font-size:16px;padding:8px 6px}
+    .nx-fbox.nx-b0{--fc:#7c3aed;background:rgba(124,58,237,.08)}
+    .nx-fbox.nx-b1{--fc:#0d9488;background:rgba(13,148,136,.08);margin:10px 8px}
+    .nx-fbox.nx-b2{--fc:#ea580c;background:rgba(234,88,12,.08);margin:10px 8px}
+    .nx-fbox.nx-b3{--fc:#475569;background:rgba(71,85,105,.08);margin:10px 8px}
+    .nx-folder{margin:0;border-bottom:0;border-radius:0;background:var(--fc);padding-inline:8px}
+    .nx-folder.nx-d0{min-height:64px;background:linear-gradient(90deg,#5b21b6,#8b5cf6)}
+    .nx-folder.nx-d1{min-height:54px;background:linear-gradient(90deg,#0f766e,#14b8a6)}
+    .nx-folder.nx-d2{min-height:46px;background:linear-gradient(90deg,#c2410c,#fb923c)}
+    .nx-folder.nx-d3{min-height:42px;background:linear-gradient(90deg,#334155,#64748b)}
+    .nx-folder .nx-name{color:#fff;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+    .nx-folder.nx-d0 .nx-name{font-size:25px;padding:14px 6px;letter-spacing:.4px}
+    .nx-folder.nx-d1 .nx-name{font-size:21px;padding:11px 6px}
+    .nx-folder.nx-d2 .nx-name{font-size:18px;padding:8px 6px}
+    .nx-folder.nx-d3 .nx-name{font-size:16px;padding:6px 6px}
     .nx-folder .nx-mini{background:rgba(255,255,255,.25);color:#fff;font-weight:800}
     .nx-fbox>.nx-line:not(.nx-folder){padding-inline:10px;border-bottom:1px solid rgba(148,163,184,.25)}
     .nx-line:not(.nx-folder) .nx-name{font-weight:500}
@@ -1025,6 +1054,7 @@
       const pages = parsed.pages.map((p, idx) => ({
         id: typeof p.id === 'string' && p.id ? p.id : uid('page'),
         folder: typeof p.folder === 'string' ? p.folder : '',
+        mt: typeof p.mt === 'number' ? p.mt : 0,
         title: typeof p.title === 'string' && p.title.trim() ? p.title.trim() : `صفحة ${idx + 1}`,
         viewport: normalizeViewportObj(p.viewport),
         nodes: Array.isArray(p.nodes)
@@ -1081,7 +1111,14 @@
           };
         });
       }
-      return { activePageId, pages, folders, terms, images };
+      const folderColors = {};
+      if (parsed.folderColors && typeof parsed.folderColors === 'object') {
+        Object.keys(parsed.folderColors).forEach((k) => {
+          const v = parsed.folderColors[k];
+          if (k && typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) folderColors[k] = v;
+        });
+      }
+      return { activePageId, pages, folders, terms, images, folderColors };
     }
 
     function loadWorkspace() {
@@ -1112,9 +1149,17 @@
       workspace.pages.forEach((p) => p.nodes.forEach((n) => { if (n.img) used.add(n.img); }));
       Object.keys(workspace.images).forEach((id) => { if (!used.has(id)) delete workspace.images[id]; });
     }
+    const pageFp = new Map();
+    function touchActivePage() { // نسجّل وقت آخر تعديل فعلي للموضوع (مش مجرد فتحه)
+      const pg = workspace.pages.find((x) => x.id === workspace.activePageId); if (!pg) return;
+      const fp = JSON.stringify([pg.title, pg.nodes, pg.edges]), prev = pageFp.get(pg.id);
+      pageFp.set(pg.id, fp);
+      if (prev !== undefined && prev !== fp) pg.mt = Date.now();
+    }
     function saveWorkspace() {
       try {
         pruneImages();
+        touchActivePage();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
       } catch (err) {
         console.warn('Workspace save error:', err);
@@ -3406,11 +3451,13 @@
 
       // ---- نافذة عامة ----
       const sheet = el('div', 'nx-sheet hidden'); sheet.dir = 'rtl'; body.appendChild(sheet);
-      const close = () => sheet.classList.add('hidden');
+      let pendingBack = null, sheetBackFn = null; // نافذة فرعية: زر الإغلاق يرجّع للنافذة السابقة بدل ما يقفل كل شي
+      const close = () => { sheetBackFn = null; sheet.classList.add('hidden'); };
       function openSheet(title, placeholder, draw) {
+        const back = pendingBack; pendingBack = null; sheetBackFn = back;
         sheet.innerHTML = '';
         const wrap = el('div', 'nx-wrap'), head = el('div', 'nx-head'), list = el('div');
-        const x = el('button', 'tool-btn subtle', 'إغلاق'); x.addEventListener('click', close);
+        const x = el('button', 'tool-btn subtle', back ? '↩ رجوع' : 'إغلاق'); x.addEventListener('click', back ? () => back() : close);
         head.append(el('h2', '', title), x); wrap.appendChild(head);
         let q = '';
         if (placeholder) {
@@ -3636,29 +3683,99 @@
 
       // ---- الفهرس: أقسام متداخلة بأي عدد طبقات ----
       // القسم مسار نصي مثل "فارما/أدوية القلب"
+      const OPEN_KEY = 'nexusmed_idx_open';
       const opened = new Set(), openedTopics = new Set();
+      let sortMode = false, focusActive = false;
+      let recentMode = false; try { recentMode = localStorage.getItem('nexusmed_idx_recent') === '1'; } catch (e) {}
+      const saveOpen = () => { try { localStorage.setItem(OPEN_KEY, JSON.stringify({ f: [...opened], t: [...openedTopics] })); } catch (e) {} };
+      try { const o = JSON.parse(localStorage.getItem(OPEN_KEY) || 'null'); if (o) { (o.f || []).forEach((x) => opened.add(x)); (o.t || []).forEach((x) => openedTopics.add(x)); } } catch (e) {}
       const parentOf = (f) => f.split('/').slice(0, -1).join('/');
       const nameOf = (f) => f.split('/').pop();
       const crumbs = (f) => f.split('/').join(' ‹ ');
       const topicTitle = (p) => p.title || 'بدون عنوان';
       function allFolders() {
         const set = new Set();
-        [...(workspace.folders || []), ...workspace.pages.map((p) => p.folder)].filter(Boolean).forEach((f) => {
-          const parts = f.split('/');
-          parts.forEach((_, i) => set.add(parts.slice(0, i + 1).join('/')));
-        });
-        return [...set].sort((a, b) => a.localeCompare(b, 'ar'));
+        const add = (f) => { const parts = f.split('/'); parts.forEach((_, i) => set.add(parts.slice(0, i + 1).join('/'))); };
+        (workspace.folders || []).filter(Boolean).forEach(add); // ترتيب القائمة هو الترتيب اليدوي
+        [...new Set(workspace.pages.map((p) => p.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')).forEach(add);
+        return [...set];
       }
-      const reveal = (f) => { while (f) { opened.add(f); f = parentOf(f); } };
+      const reveal = (f) => { while (f) { opened.add(f); f = parentOf(f); } saveOpen(); };
+      // ألوان الأقسام تتبع القسم لو اتنقل أو اتغير اسمه
+      function remapColors(fix, skip) {
+        const old = workspace.folderColors || {}, next = {};
+        Object.keys(old).forEach((k) => { if (k === skip) return; const nk = fix(k); if (nk) next[nk] = old[k]; });
+        workspace.folderColors = next;
+      }
+      function moveFolder(f, dir) {
+        const all = allFolders(), par = parentOf(f);
+        const sib = all.filter((x) => parentOf(x) === par), i = sib.indexOf(f), j = i + dir;
+        if (j < 0 || j >= sib.length) return;
+        [sib[i], sib[j]] = [sib[j], sib[i]];
+        const build = (q) => (q === par ? sib : all.filter((x) => parentOf(x) === q)).flatMap((k) => [k, ...build(k)]);
+        workspace.folders = build('');
+        saveWorkspace(); renderPagesList();
+      }
+      function moveTopic(pg, dir) {
+        const sibs = workspace.pages.filter((x) => (x.folder || '') === (pg.folder || '')), q = sibs[sibs.indexOf(pg) + dir];
+        if (!q) return;
+        const a = workspace.pages.indexOf(pg), b = workspace.pages.indexOf(q);
+        workspace.pages[a] = q; workspace.pages[b] = pg;
+        saveWorkspace(); renderPagesList();
+      }
+      const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const hexMix = (h, t) => '#' + hexRgb(h).map((v) => Math.round(v + (255 - v) * t).toString(16).padStart(2, '0')).join('');
+      function paintFolder(box, line, hex) {
+        const [r, g, b] = hexRgb(hex);
+        box.style.setProperty('--fc', hex); box.style.background = `rgba(${r},${g},${b},.09)`;
+        line.style.background = `linear-gradient(90deg, ${hex}, ${hexMix(hex, 0.35)})`;
+      }
+      const FOLDER_COLORS = ['#dc2626', '#ea580c', '#b45309', '#15803d', '#0d9488', '#2563eb', '#7c3aed', '#db2777', '#475569'];
+      function pickColor(f) {
+        pendingBack = openIndex;
+        openSheet(`🎨 لون «${nameOf(f)}»`, '', (list) => {
+          const cur = (workspace.folderColors || {})[f];
+          const grid = el('div', 'col-grid');
+          FOLDER_COLORS.forEach((c) => {
+            const b = el('button', c === cur ? 'cur' : ''); b.style.background = c; b.title = c;
+            b.addEventListener('click', () => { workspace.folderColors = { ...(workspace.folderColors || {}), [f]: c }; saveWorkspace(); openIndex(); });
+            grid.appendChild(b);
+          });
+          list.appendChild(grid);
+          list.appendChild(row('↺ تلقائي (حسب المستوى)', '', () => { const m = { ...(workspace.folderColors || {}) }; delete m[f]; workspace.folderColors = m; saveWorkspace(); openIndex(); }));
+        });
+      }
+      // السحب والإفلات (على الكمبيوتر): موضوع أو قسم ← قسم، أو إلى المستوى الأول
+      function dropOn(target, payload) {
+        sheet.classList.remove('dragging-on');
+        const k = (payload || '').indexOf(':'); if (k < 0) return;
+        const kind = payload.slice(0, k), id = payload.slice(k + 1);
+        if (kind === 'topic') {
+          const pg = workspace.pages.find((x) => x.id === id);
+          if (!pg || (pg.folder || '') === target) return;
+          pg.folder = target; reveal(target); saveWorkspace(); renderPagesList(); openIndex(); showToast('تم نقل الموضوع');
+        } else if (kind === 'folder') {
+          if (id === target || target.startsWith(id + '/') || parentOf(id) === target) return;
+          repath(id, target ? `${target}/${nameOf(id)}` : nameOf(id)); openIndex(); showToast('تم نقل القسم');
+        }
+      }
+      function wireDrag(line, payload) {
+        line.draggable = true;
+        line.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', payload); e.dataTransfer.effectAllowed = 'move'; sheet.classList.add('dragging-on'); });
+        line.addEventListener('dragend', () => sheet.classList.remove('dragging-on'));
+      }
+      const arrowMinis = (mv) => [mini('▲', 'أعلى', () => { mv(-1); openIndex(); }), mini('▼', 'أسفل', () => { mv(1); openIndex(); })];
       // نقل أو إعادة تسمية قسم بكل ما بداخله
       function repath(from, to) {
         const fix = (f) => f === from ? to : f && f.startsWith(from + '/') ? (to ? to + '/' : '') + f.slice(from.length + 1) : f;
         const list = allFolders();
         workspace.pages.forEach((p) => { p.folder = fix(p.folder || ''); });
         workspace.folders = [...new Set(list.map(fix).filter(Boolean))];
+        remapColors(fix);
         reveal(to); saveWorkspace(); renderPagesList();
       }
       function askName(title, value, done) {
+        pendingBack = openIndex;
         openSheet(title, '', (list) => {
           const input = el('input'); input.value = value; input.dir = 'auto'; input.maxLength = 60;
           const save = el('button', 'tool-btn primary', 'حفظ');
@@ -3673,6 +3790,7 @@
         });
       }
       function askDelete(message, done) {
+        pendingBack = openIndex;
         openSheet('تأكيد الحذف', '', (list) => {
           const yes = el('button', 'tool-btn danger', 'نعم، احذف'), no = el('button', 'tool-btn subtle', 'تراجع');
           yes.addEventListener('click', () => { done(); openIndex(); });
@@ -3695,6 +3813,7 @@
         showToast('تم الحذف (للاسترجاع: أدوات ثم ↶)');
       }
       function pickFolder(title, exclude, done) {
+        pendingBack = openIndex;
         openSheet(title, 'ابحث عن قسم…', (list, q) => {
           ['', ...allFolders()].filter((f) => !exclude(f) && f.toLowerCase().includes(q)).forEach((f) => {
             list.appendChild(row(f ? `📁 ${crumbs(f)}` : '— خارج الأقسام (المستوى الأول)', '', () => { done(f); openIndex(); }));
@@ -3712,6 +3831,8 @@
         page.folder = folder; reveal(folder); saveWorkspace(); renderPagesList();
         renameTopic(page, openIndex);
       }
+      const dangerMini = (text, title, fn) => { const b = mini(text, title, fn); b.classList.add('danger'); return b; };
+      const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); if (m < 1) return 'الآن'; if (m < 60) return `قبل ${m} د`; const h = Math.floor(m / 60); if (h < 24) return `قبل ${h} س`; return `قبل ${Math.floor(h / 24)} يوم`; };
       const mini = (text, title, fn) => { const b = el('button', 'nx-mini', text); b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; };
 
       function infoRows(box, p, q, depthBase) {
@@ -3728,14 +3849,17 @@
         p.nodes.forEach((n) => walk(n, 0));
       }
       function topicLine(p, depth, redraw) {
-        const line = el('div', 'nx-line'); line.style.paddingRight = `${depth * 14}px`;
+        const line = el('div', p.id === workspace.activePageId ? 'nx-line nx-now' : 'nx-line');
         const open = openedTopics.has(p.id);
-        line.appendChild(mini(open ? '▾' : '▸', 'عرض محتوى الموضوع', () => { open ? openedTopics.delete(p.id) : openedTopics.add(p.id); redraw(); }));
+        if (!reading() && !sortMode) wireDrag(line, 'topic:' + p.id);
+        line.appendChild(mini(open ? '▾' : '▸', 'عرض محتوى الموضوع', () => { open ? openedTopics.delete(p.id) : openedTopics.add(p.id); saveOpen(); redraw(); }));
         const name = el('button', `nx-name${p.id === workspace.activePageId ? ' now' : ''}`, `📄 ${topicTitle(p)}`);
+        if (recentMode && !sortMode && p.mt) name.appendChild(el('small', 'nx-ago', ago(p.mt)));
         name.addEventListener('click', () => { close(); switchToPage(p.id); });
         line.appendChild(name);
-        if (!reading()) line.append(
-          mini('🗑', 'حذف الموضوع', () => askDelete(`حذف الموضوع "${topicTitle(p)}" بكل محتواه؟`, () => deleteTopic(p))),
+        if (!reading() && sortMode) line.append(...arrowMinis((d) => moveTopic(p, d)));
+        else if (!reading()) line.append(
+          dangerMini('🗑', 'حذف الموضوع', () => askDelete(`حذف الموضوع "${topicTitle(p)}" بكل محتواه؟`, () => deleteTopic(p))),
           mini('✎', 'تعديل العنوان', () => renameTopic(p, openIndex)),
           mini('📂', 'نقل لقسم آخر', () => pickFolder(`نقل: ${topicTitle(p)}`, (f) => f === (p.folder || ''), (f) => { p.folder = f; reveal(f); saveWorkspace(); renderPagesList(); })));
         return line;
@@ -3744,30 +3868,53 @@
         const folders = allFolders();
         folders.filter((f) => parentOf(f) === parent).forEach((f) => {
           const open = opened.has(f);
-          const count = workspace.pages.filter((p) => p.folder === f || (p.folder || '').startsWith(f + '/')).length;
-          const box = el('div', `nx-fbox nx-b${Math.min(depth, 2)}`); list.appendChild(box);
-          const line = el('div', `nx-line nx-folder nx-d${Math.min(depth, 2)}`);
-          const name = el('button', 'nx-name', `${open ? '▾' : '▸'} 📁 ${nameOf(f)} (${count})`);
+          const direct = folders.filter((x) => parentOf(x) === f).length + workspace.pages.filter((p) => (p.folder || '') === f).length;
+          const totalTopics = workspace.pages.filter((p) => p.folder === f || (p.folder || '').startsWith(f + '/')).length; // مواضيع فقط، بالأعماق
+          const box = el('div', `nx-fbox nx-b${Math.min(depth, 3)}`); list.appendChild(box);
+          const line = el('div', `nx-line nx-folder nx-d${Math.min(depth, 3)}`);
+          const subCount = folders.filter((x) => parentOf(x) === f).length;
+          const name = el('button', 'nx-name', `${open ? '▾' : '▸'} 📁 ${nameOf(f)}`);
+          const pills = el('span', 'nx-pills');
+          if (!direct) { pills.appendChild(el('span', 'nx-pill empty', 'فاضي')); box.classList.add('nx-empty'); }
+          else {
+            if (subCount) pills.appendChild(el('span', 'nx-pill', `📁 ${subCount}`));
+            if (totalTopics) pills.appendChild(el('span', 'nx-pill', `📄 ${totalTopics}`));
+          }
+          name.appendChild(pills);
+          name.title = `أقسام مباشرة: ${subCount} · مواضيع بكل المستويات: ${totalTopics}`;
           name.setAttribute('aria-expanded', String(open));
-          name.addEventListener('click', () => { open ? opened.delete(f) : opened.add(f); redraw(); });
+          name.addEventListener('click', () => { open ? opened.delete(f) : opened.add(f); saveOpen(); redraw(); });
           line.appendChild(name);
-          if (!reading()) line.append(
+          const fc = (workspace.folderColors || {})[f];
+          if (fc) paintFolder(box, line, fc);
+          if (!reading() && !sortMode) {
+            wireDrag(line, 'folder:' + f);
+            line.addEventListener('dragover', (e) => { e.preventDefault(); line.classList.add('drop-hot'); });
+            line.addEventListener('dragleave', () => line.classList.remove('drop-hot'));
+            line.addEventListener('drop', (e) => { e.preventDefault(); line.classList.remove('drop-hot'); dropOn(f, e.dataTransfer.getData('text/plain')); });
+          }
+          if (!reading() && sortMode) line.append(...arrowMinis((d) => moveFolder(f, d)));
+          else if (!reading()) line.append(
             mini('＋📄', 'موضوع جديد هنا', () => newTopic(f)),
             mini('＋📁', 'قسم داخلي', () => newFolder(f)),
             mini('⋯', 'خيارات القسم', () => folderMenu(f)));
           box.appendChild(line);
           if (open) drawTree(box, f, depth + 1, redraw);
         });
-        workspace.pages.filter((p) => (p.folder || '') === parent).forEach((p) => {
+        let here = workspace.pages.filter((p) => (p.folder || '') === parent);
+        if (recentMode && !sortMode) here = [...here].sort((a, b) => (b.mt || 0) - (a.mt || 0));
+        here.forEach((p) => {
           list.appendChild(topicLine(p, depth, redraw));
-          if (openedTopics.has(p.id)) infoRows(list, p, '', depth + 1);
+          if (openedTopics.has(p.id)) infoRows(list, p, '', 1);
         });
       }
       function folderMenu(f) {
+        pendingBack = openIndex;
         openSheet(`📁 ${crumbs(f)}`, '', (list) => {
           list.append(
             row('✎ تغيير اسم القسم', '', () => askName('اسم القسم', nameOf(f), (v) => repath(f, parentOf(f) ? `${parentOf(f)}/${v}` : v))),
             row('📂 نقل القسم لمكان آخر', '', () => pickFolder(`نقل القسم: ${nameOf(f)}`, (t) => t === f || t.startsWith(f + '/') || t === parentOf(f), (t) => repath(f, t ? `${t}/${nameOf(f)}` : nameOf(f)))),
+            row('🎨 لون القسم', '', () => pickColor(f)),
             row('🗑 حذف القسم (المواضيع لا تُحذف)', '', () => {
               askDelete(`حذف القسم "${nameOf(f)}"؟ المواضيع لا تُحذف، بتنتقل للمستوى الأعلى.`, () => {
               const up = parentOf(f);
@@ -3776,6 +3923,7 @@
               const rest = allFolders().filter((x) => x !== f);
               workspace.pages.forEach((p) => { p.folder = move(p.folder || ''); });
               workspace.folders = [...new Set(rest.map(move).filter(Boolean))];
+              remapColors(move, f);
               saveWorkspace(); renderPagesList();
               });
             }));
@@ -3808,9 +3956,28 @@
             actions.append(addFolder, addTopic); list.appendChild(actions);
             if (!allFolders().length) list.appendChild(el('p', 'nx-hint', 'ابدأ بقسم رئيسي مثل "فارما"، وبعدها أضف داخله أقساماً ومواضيع.'));
           }
+          const tools = el('div', 'nx-head nx-tools');
+          const tb = (t, fn, cls) => { const b = el('button', cls || 'tool-btn subtle', t); b.addEventListener('click', fn); return b; };
+          tools.append(
+            tb('⊞ فتح الكل', () => { allFolders().forEach((f) => opened.add(f)); saveOpen(); openIndex(); }),
+            tb('⊟ طي الكل', () => { opened.clear(); openedTopics.clear(); saveOpen(); openIndex(); }));
+          tools.appendChild(tb(recentMode ? '🕒 الأحدث أولاً ✔' : '🕒 الأحدث أولاً', () => {
+            recentMode = !recentMode; try { localStorage.setItem('nexusmed_idx_recent', recentMode ? '1' : '0'); } catch (e) {} openIndex();
+          }, recentMode ? 'tool-btn primary' : 'tool-btn subtle'));
+          if (!reading()) tools.appendChild(tb(sortMode ? '✔ تم الترتيب' : '↕ ترتيب', () => { sortMode = !sortMode; openIndex(); }, sortMode ? 'tool-btn primary' : 'tool-btn subtle'));
+          list.appendChild(tools);
+          if (sortMode) list.appendChild(el('p', 'nx-hint', 'استخدم ▲ ▼ لترتيب الأقسام والمواضيع داخل نفس المكان.'));
           drawTree(list, '', 0, redraw);
+          if (!reading() && !sortMode) {
+            const z = el('div', 'nx-root-drop', '⬆ أفلت هنا لنقله إلى المستوى الأول (خارج كل الأقسام)');
+            z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('drop-hot'); });
+            z.addEventListener('dragleave', () => z.classList.remove('drop-hot'));
+            z.addEventListener('drop', (e) => { e.preventDefault(); z.classList.remove('drop-hot'); dropOn('', e.dataTransfer.getData('text/plain')); });
+            list.appendChild(z);
+          }
         });
-        sheet.scrollTop = top;
+        if (focusActive) { focusActive = false; const cur = sheet.querySelector('.nx-line.nx-now'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'center' }); }
+        else sheet.scrollTop = top;
       }
       // قائمة المواضيع العلوية مجمعة حسب القسم
       const baseList = renderPagesList;
@@ -3833,9 +4000,9 @@
         select.value = workspace.activePageId;
       };
       renderPagesList();
-      $('index-btn').addEventListener('click', openIndex);
+      $('index-btn').addEventListener('click', () => { sortMode = false; focusActive = true; openIndex(); });
       $openIndex = openIndex;
-      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!sheet.classList.contains('hidden') && sheetBackFn) sheetBackFn(); else close(); } });
 
       // ---- ربط الكلمات: كلمة ← خريطة تشرحها أو ملاحظة، وتتربط في أي مكان تتكتب فيه ----
       const T = () => (workspace.terms = workspace.terms || {});
