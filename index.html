@@ -407,7 +407,22 @@
     .nx-row small{opacity:.65}
     .nx-line{display:flex;align-items:center;gap:3px;min-height:38px;border-bottom:1px solid rgba(148,163,184,.18)}
     .nx-name{border:0;background:transparent;color:inherit;flex:1;min-width:0;text-align:right;font-size:14px;padding:6px 4px;overflow-wrap:anywhere}
-    .nx-folder .nx-name{font-weight:800}
+    /* القسم = صندوق ملوّن واضح، رأسه شريط كامل بلون ثابت وخط كبير، والمواضيع جواه */
+    .nx-fbox{margin:12px 0;border-radius:16px;border:2px solid var(--fc);overflow:hidden;box-shadow:0 4px 12px -6px rgba(0,0,0,.35)}
+    .nx-fbox.nx-b0{--fc:#4f46e5;background:rgba(79,70,229,.07)}
+    .nx-fbox.nx-b1{--fc:#7c3aed;background:rgba(124,58,237,.07);margin:10px 8px}
+    .nx-fbox.nx-b2{--fc:#0284c7;background:rgba(2,132,199,.07);margin:10px 8px}
+    .nx-folder{min-height:56px;margin:0;border-bottom:0;border-radius:0;background:var(--fc);padding-inline:8px}
+    .nx-folder.nx-d0{background:linear-gradient(90deg,#4338ca,#6366f1)}
+    .nx-folder.nx-d1{min-height:50px;background:linear-gradient(90deg,#6d28d9,#8b5cf6)}
+    .nx-folder.nx-d2{min-height:46px;background:linear-gradient(90deg,#0369a1,#0ea5e9)}
+    .nx-folder .nx-name{color:#fff;font-size:19px;font-weight:900;letter-spacing:.3px;padding:12px 6px;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+    .nx-folder.nx-d1 .nx-name{font-size:17px;padding:10px 6px}
+    .nx-folder.nx-d2 .nx-name{font-size:16px;padding:8px 6px}
+    .nx-folder .nx-mini{background:rgba(255,255,255,.25);color:#fff;font-weight:800}
+    .nx-fbox>.nx-line:not(.nx-folder){padding-inline:10px;border-bottom:1px solid rgba(148,163,184,.25)}
+    .nx-line:not(.nx-folder) .nx-name{font-weight:500}
+    .nx-line:not(.nx-folder) .nx-name.now{font-weight:800}
     .nx-name.now{color:#0ea5e9;font-weight:700}
     .nx-mini{border:0;background:rgba(148,163,184,.14);color:inherit;border-radius:8px;min-width:30px;height:30px;font-size:12px;flex:0 0 auto}
     #pages-sidebar>div:first-child,#pages-list{display:none!important}
@@ -3730,7 +3745,8 @@
         folders.filter((f) => parentOf(f) === parent).forEach((f) => {
           const open = opened.has(f);
           const count = workspace.pages.filter((p) => p.folder === f || (p.folder || '').startsWith(f + '/')).length;
-          const line = el('div', 'nx-line nx-folder'); line.style.paddingRight = `${depth * 14}px`;
+          const box = el('div', `nx-fbox nx-b${Math.min(depth, 2)}`); list.appendChild(box);
+          const line = el('div', `nx-line nx-folder nx-d${Math.min(depth, 2)}`);
           const name = el('button', 'nx-name', `${open ? '▾' : '▸'} 📁 ${nameOf(f)} (${count})`);
           name.setAttribute('aria-expanded', String(open));
           name.addEventListener('click', () => { open ? opened.delete(f) : opened.add(f); redraw(); });
@@ -3739,8 +3755,8 @@
             mini('＋📄', 'موضوع جديد هنا', () => newTopic(f)),
             mini('＋📁', 'قسم داخلي', () => newFolder(f)),
             mini('⋯', 'خيارات القسم', () => folderMenu(f)));
-          list.appendChild(line);
-          if (open) drawTree(list, f, depth + 1, redraw);
+          box.appendChild(line);
+          if (open) drawTree(box, f, depth + 1, redraw);
         });
         workspace.pages.filter((p) => (p.folder || '') === parent).forEach((p) => {
           list.appendChild(topicLine(p, depth, redraw));
