@@ -504,6 +504,22 @@
     .term-pop .r button{border:0;border-radius:8px;padding:5px 12px;font-weight:800;font-size:12px;background:#ca8a04;color:#fff}
     .term-pop .r button.m{background:#e5e7eb;color:#374151}
     .term-chip.hidden{display:none}
+    .flag-layer{position:absolute;top:0;left:0}
+    .flag-chip{position:absolute;top:0;left:0;width:max-content;max-width:200px;z-index:31;display:block;text-align:start;border:2px solid #fff;border-radius:16px;padding:8px 14px;color:#fff;background:linear-gradient(135deg,#16a34a,#15803d);box-shadow:0 6px 16px -4px rgba(0,0,0,.5);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto}
+    .flag-chip b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;font-weight:900}
+    .flag-chip.lv1{background:linear-gradient(135deg,#f97316,#ea580c)}
+    .flag-chip.lv2{background:linear-gradient(135deg,#ef4444,#b91c1c)}
+    .flag-chip.drag{cursor:grabbing;opacity:.85}
+    .flag-pop{width:300px}
+    .flag-pop .lbl{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+    .flag-pop .lbl input{flex:1;min-width:0;border:1px solid #eab308;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;font-weight:800;background:#fff;color:#1f2937}
+    .flag-pop .lbl button{border:0;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:800;background:#e5e7eb;color:#374151}
+    .flag-pop .lbl strong{flex:1}
+    .flag-pop .lbl button.d{background:#dc2626;color:#fff}
+    .flag-pop .r{justify-content:space-between}
+    .flag-pop .lvls{display:flex;gap:6px}
+    .flag-pop .r button.lv1.on{background:#ea580c;color:#fff}
+    .flag-pop .r button.lv2.on{background:#dc2626;color:#fff}
     .nx-ta{width:100%;padding:9px 12px;border-radius:10px;border:1px solid #94a3b8;background:transparent;color:inherit;margin-bottom:10px;font:inherit;resize:vertical}
   </style>
 </head>
@@ -525,7 +541,7 @@
         <button id="add-circle-btn" type="button" title="إضافة فكرة محورية (H)" class="tool-btn violet">◎ محور</button>
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
-        <button id="note-btn" type="button" class="tool-btn subtle" title="نوتة ملاحظات" aria-label="نوتة ملاحظات">📝</button>
+        <button id="note-btn" type="button" class="tool-btn subtle" title="ملاحظة للصفحة: تظهر زي العقدة، اسحبها لأي مكان واضغطها للكتابة" aria-label="ملاحظة للصفحة">📝</button>
         <button id="link-btn" type="button" class="tool-btn subtle" title="ربط العنصر المحدد بمعلومة في صفحة تانية" aria-label="ربط بين الصفحات">🔗</button>
         <button id="term-btn" type="button" class="tool-btn subtle" title="ربط كلمة بخريطة تشرحها أو بملاحظة (حدد الكلمة أولاً)" aria-label="ربط كلمة">🔖</button>
         <button id="bare-toggle-btn" type="button" class="tool-btn subtle" title="وضع بدون شكل: الإضافة الجاية تكون كتابة فقط" aria-pressed="false">Aa</button>
@@ -1108,6 +1124,27 @@
           : []
       }));
 
+      // ملاحظات الصفحة (كلمة لافتة فوق) + تحويل أوراق الملاحظات القديمة إليها
+      pages.forEach((p, i) => {
+        const src = parsed.pages[i] || {};
+        const fl = Array.isArray(src.flags)
+          ? src.flags.filter((f) => f && typeof f === 'object').map((f) => ({
+              id: typeof f.id === 'string' && f.id ? f.id : uid('flag'),
+              label: typeof f.label === 'string' && f.label.trim() ? f.label.trim().slice(0, 20) : 'ملاحظة',
+              text: typeof f.text === 'string' ? f.text : '',
+              level: [0, 1, 2].includes(f.level) ? f.level : (f.imp === true || (f.imp === undefined && (f.label || '').trim() === 'مهم') ? 1 : 0),
+              ...(Number.isFinite(f.x) && Number.isFinite(f.y) ? { x: f.x, y: f.y } : {})
+            }))
+          : [];
+        const old = p.nodes.filter((n) => n.note);
+        if (old.length) {
+          old.forEach((n) => { if (n.text.trim()) fl.push({ id: uid('flag'), label: 'ملاحظة', text: n.text }); });
+          const ids = new Set(old.map((n) => n.id));
+          p.nodes = p.nodes.filter((n) => !ids.has(n.id));
+          p.edges = p.edges.filter((e) => !ids.has(e.from) && !ids.has(e.to));
+        }
+        if (fl.length) p.flags = fl;
+      });
       const activePageId = pages.some((p) => p.id === parsed.activePageId) ? parsed.activePageId : pages[0].id;
       const folders = Array.isArray(parsed.folders) ? parsed.folders.filter((f) => typeof f === 'string' && f) : [];
       const terms = {};
@@ -1189,7 +1226,7 @@
     const pageFp = new Map();
     function touchActivePage() { // نسجّل وقت آخر تعديل فعلي للموضوع (مش مجرد فتحه)
       const pg = workspace.pages.find((x) => x.id === workspace.activePageId); if (!pg) return;
-      const fp = JSON.stringify([pg.title, pg.nodes, pg.edges]), prev = pageFp.get(pg.id);
+      const fp = JSON.stringify([pg.title, pg.nodes, pg.edges, pg.flags]), prev = pageFp.get(pg.id);
       pageFp.set(pg.id, fp);
       if (prev !== undefined && prev !== fp) pg.mt = Date.now();
     }
@@ -3411,7 +3448,7 @@
       const label = (n) => (n.text || '').replace(/\s+/g, ' ').trim() || '(فارغ)';
       if (window.innerWidth < 700) side.classList.add('hidden');
 
-      $('note-btn').addEventListener('click', () => spawnNodeInVisibleCenter('rect', '', { note: true }));
+      $('note-btn').addEventListener('click', () => addFlag());
       $('bare-toggle-btn').addEventListener('click', (e) => {
         bareMode = !bareMode;
         e.currentTarget.classList.toggle('on', bareMode);
@@ -4440,6 +4477,124 @@
       });
 
 
+      // ---- ملاحظات الصفحة: كلمة لافتة فوق، ضغطة تفتح الكتابة/القراءة ----
+      const flagLayer = el('div', 'flag-layer'); world.appendChild(flagLayer);
+      ['pointerdown', 'dblclick'].forEach((t) => flagLayer.addEventListener(t, (e) => e.stopPropagation()));
+      const fpop = el('div', 'term-pop flag-pop hidden'); body.appendChild(fpop);
+      let fpId = null;
+      const levelOf = (f) => ([1, 2].includes(f.level) ? f.level : 0);
+      const iconOf = (f) => ['📝', '⭐', '🚨'][levelOf(f)];
+      const placeChip = (b, f) => { b.style.transform = `translate3d(${f.x}px, ${f.y}px, 0)`; };
+      // موقع فاضي جوة الجزء الظاهر من الصفحة
+      function freeSpot(list) {
+        const r = viewport.getBoundingClientRect();
+        const a = clientToWorld(r.left + 24, r.top + 70);
+        const cols = Math.max(1, Math.floor((r.width - 40) / 170));
+        for (let i = 0; ; i++) {
+          const z = normalizeViewportObj(getActivePage().viewport).zoom;
+          const x = Math.round(a.x + (i % cols) * 170 / z), y = Math.round(a.y + Math.floor(i / cols) * 70 / z);
+          if (!list.some((o) => Number.isFinite(o.x) && Math.abs(o.x - x) < 150 && Math.abs(o.y - y) < 55)) return { x, y };
+        }
+      }
+      function makeDraggable(b, f) {
+        let d = null, moved = false;
+        b.addEventListener('pointerdown', (e) => {
+          if (e.button) return;
+          moved = false;
+          d = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: f.x, y: f.y };
+          b.setPointerCapture(e.pointerId);
+        });
+        b.addEventListener('pointermove', (e) => {
+          if (!d || e.pointerId !== d.id || reading()) return;
+          const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+          if (!moved && Math.hypot(dx, dy) < 6) return;
+          if (!moved) { moved = true; b.classList.add('drag'); if (fpId) closeFlag(); }
+          const z = normalizeViewportObj(getActivePage().viewport).zoom;
+          f.x = Math.round(d.x + dx / z); f.y = Math.round(d.y + dy / z);
+          placeChip(b, f);
+        });
+        const end = () => { if (!d) return; d = null; b.classList.remove('drag'); if (moved) saveWorkspace(); };
+        b.addEventListener('pointerup', end);
+        b.addEventListener('pointercancel', end);
+        b.addEventListener('click', () => {
+          if (moved) { moved = false; return; }
+          if (fpId === f.id) closeFlag(); else openFlag(f.id, b);
+        });
+      }
+      function paintFlags() {
+        const fl = getActivePage().flags || [];
+        flagLayer.textContent = '';
+        if (fpId && !fl.some((f) => f.id === fpId)) closeFlag();
+        fl.forEach((f) => {
+          if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) Object.assign(f, freeSpot(fl));
+          const b = el('button', `flag-chip lv${levelOf(f)}`);
+          b.type = 'button'; b.dir = 'auto'; b.dataset.flag = f.id;
+          b.appendChild(el('b', '', `${iconOf(f)} ${f.label || 'ملاحظة'}`));
+          placeChip(b, f); makeDraggable(b, f);
+          flagLayer.appendChild(b);
+        });
+      }
+      function closeFlag() { fpId = null; fpop.classList.add('hidden'); saveWorkspace(); }
+      function addFlag() {
+        if (reading()) return;
+        const page = getActivePage();
+        page.flags = page.flags || [];
+        const f = { id: uid('flag'), label: 'ملاحظة', text: '', level: 0, ...freeSpot(page.flags) };
+        page.flags.push(f);
+        saveWorkspace(); paintFlags();
+        openFlag(f.id, flagLayer.querySelector(`[data-flag="${f.id}"]`));
+      }
+      function openFlag(id, anchor) {
+        const page = getActivePage(), f = (page.flags || []).find((x) => x.id === id); if (!f) return;
+        fpId = id; fpop.textContent = '';
+        let editing = false, writing = !reading() && !f.text.trim();
+        const lbl = el('div', 'lbl'), inp = el('input'); inp.maxLength = 20; inp.dir = 'auto'; inp.value = f.label; inp.placeholder = 'العنوان';
+        inp.addEventListener('input', () => { f.label = inp.value.trim() || 'ملاحظة'; saveWorkspace(); paintFlags(); });
+        const nb = el('div', 'nb'), ta = el('textarea'); nb.dir = 'auto'; ta.dir = 'auto'; ta.rows = 5; ta.value = f.text; ta.placeholder = 'اكتب ملاحظتك…';
+        ta.addEventListener('input', () => { f.text = ta.value; saveWorkspace(); });
+        const r = el('div', 'r'), ed = el('button', '', ''), ok = el('button', 'm', 'إغلاق'), del = el('button', 'd', '🗑');
+        const title = el('strong', '', f.label); title.dir = 'auto';
+        const lvls = el('div', 'lvls');
+        const btns = [[1, '⭐ مهم'], [2, '🚨 مهم جداً']].map(([n, text]) => {
+          const b = el('button', `m lv${n}`, text); b.type = 'button';
+          b.addEventListener('click', () => { f.level = levelOf(f) === n ? 0 : n; paintLevels(); saveWorkspace(); paintFlags(); });
+          lvls.appendChild(b);
+          return [n, b];
+        });
+        const paintLevels = () => btns.forEach(([n, b]) => b.classList.toggle('on', levelOf(f) === n));
+        paintLevels();
+        lbl.append(title, inp);
+        if (!reading()) lbl.append(ed, del);
+        else inp.readOnly = true;
+        const paint = () => {
+          nb.textContent = f.text || 'ما في ملاحظة';
+          title.textContent = f.label;
+          title.style.display = editing ? 'none' : ''; inp.style.display = editing ? '' : 'none';
+          lvls.style.display = editing ? '' : 'none';
+          const open = editing || writing;
+          nb.style.display = open ? 'none' : ''; ta.style.display = open ? '' : 'none';
+          ed.textContent = editing ? '✔' : '✎'; ed.title = editing ? 'حفظ' : 'تعديل';
+          if (open) ta.focus();
+        };
+        ed.addEventListener('click', () => { editing = !editing; writing = false; paint(); });
+        ok.addEventListener('click', closeFlag);
+        del.addEventListener('click', () => {
+          if (f.text.trim() && !confirm('حذف هذه الملاحظة؟')) return;
+          page.flags = page.flags.filter((x) => x.id !== id); if (!page.flags.length) delete page.flags;
+          closeFlag(); paintFlags();
+        });
+        if (reading()) r.append(ok); else r.append(lvls, ok);
+        fpop.append(lbl, nb, ta, r);
+        fpop.classList.remove('hidden');
+        paint();
+        const rect = anchor.getBoundingClientRect(), w = 300;
+        const left = Math.max(8, Math.min(window.innerWidth - w - 8, rect.left));
+        let top = rect.bottom + 8; const h = fpop.offsetHeight || 200;
+        if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
+        fpop.style.left = `${left}px`; fpop.style.top = `${top}px`;
+      }
+      document.addEventListener('pointerdown', (e) => { if (fpId && !fpop.contains(e.target) && !(e.target.closest && e.target.closest('.flag-chip'))) closeFlag(); }, true);
+
       // ---- الصور: تكبير بالضغط + اختيار صورة موجودة بدون تكرار ----
       const imgFile = document.getElementById('node-img-input');
       const countUse = (id) => workspace.pages.reduce((s, p) => s + p.nodes.filter((n) => n.img === id).length, 0);
@@ -4510,6 +4665,7 @@
       const termBaseRender = renderNodes;
       renderNodes = function () {
         termBaseRender();
+        paintFlags();
         getActivePage().nodes.forEach((n) => {
           const box = nodesLayer.querySelector(`[data-node-id="${n.id}"]`);
           if (box) syncView(box, n);
