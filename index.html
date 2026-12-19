@@ -483,6 +483,22 @@
     .say-w{pointer-events:auto;cursor:pointer;border-bottom:2px dotted #10b981;border-radius:3px;-webkit-text-fill-color:currentColor}
     .say-w.on{background:rgba(16,185,129,.4)}
     .term-pop .sp{border:0;background:#10b981;color:#fff;border-radius:8px;padding:3px 8px;font-size:13px;margin-inline-start:auto}
+    .term-pop .core{background:rgba(16,185,129,.14);border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:12px;line-height:1.5}
+    .term-pop .core .cl{font-weight:800;display:block;margin-bottom:2px}
+    .term-pop .core .cb2{cursor:text;white-space:pre-wrap}
+    .term-pop .core textarea{width:100%}
+    .term-pop .tabs{display:flex;flex-wrap:nowrap;gap:4px;margin-bottom:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+    .term-pop .tb{flex:0 0 auto;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid rgba(148,163,184,.55);background:transparent;color:inherit;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+    .term-pop .tb.on{max-width:230px;background:#ea580c;border-color:#ea580c;color:#fff}
+    .term-pop .tb.go{background:#10b981;border-color:#10b981;color:#fff}
+    .mind-node.msel{outline:3px solid #10b981;outline-offset:3px}
+    #sel-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:none;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw;padding:8px 10px;border-radius:14px;background:#0f172af2;border:1px solid #10b981;color:#e2e8f0;font-size:12px;box-shadow:0 8px 30px #0008}
+    #sel-bar button{border:1px solid #475569;background:#1e293b;color:inherit;border-radius:9px;padding:4px 10px;font-weight:700;font-size:12px}
+    #sel-bar button.pri{background:#10b981;border-color:#10b981;color:#06281d}
+    #sel-bar label{display:flex;align-items:center;gap:4px}
+    .term-link.alt{color:#065f46;background:rgba(16,185,129,.30);border-bottom-color:#10b981}
+    html.dark .term-link.alt{color:#a7f3d0;background:rgba(16,185,129,.38)}
+    .term-pop .who{font-size:11px;font-weight:800;opacity:.85;margin-bottom:5px}
     .term-link.map{color:#1d4ed8;background:rgba(37,99,235,.28);border-bottom-color:#2563eb}
     .term-link.word{color:#7e22ce;background:rgba(147,51,234,.28);border-bottom-color:#9333ea}
     .term-link.note{color:#9a3412;background:rgba(249,115,22,.34);border-bottom-color:#ea580c}
@@ -544,6 +560,7 @@
         <button id="add-circle-btn" type="button" title="إضافة فكرة محورية (H)" class="tool-btn violet">◎ محور</button>
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
+      <button id="sel-mode-btn" type="button" title="تحديد عدة عقد لنسخها لصفحة تانية (Shift+ضغط على الكمبيوتر)" class="tool-btn subtle">☑ تحديد</button>
         <button id="note-btn" type="button" class="tool-btn subtle" title="ملاحظة للصفحة: تظهر زي العقدة، اسحبها لأي مكان واضغطها للكتابة" aria-label="ملاحظة للصفحة">📝</button>
         <button id="link-btn" type="button" class="tool-btn subtle" title="ربط العنصر المحدد بمعلومة في صفحة تانية" aria-label="ربط بين الصفحات">🔗</button>
         <button id="term-btn" type="button" class="tool-btn subtle" title="ربط كلمة بخريطة تشرحها أو بملاحظة (حدد الكلمة أولاً)" aria-label="ربط كلمة">🔖</button>
@@ -1063,8 +1080,10 @@
       const out = {};
       Object.keys(v).forEach((k) => {
         const x = v[k];
-        if (!k || !x || typeof x !== 'object' || typeof x.note !== 'string' || !x.note.trim()) return;
+        const alt = x && Array.isArray(x.alt) ? x.alt.filter((a) => a && typeof a.pg === 'string' && typeof a.note === 'string' && a.note.trim()).map((a) => ({ pg: a.pg, note: a.note, t: typeof a.t === 'string' ? a.t : '' })) : [];
+        if (!k || !x || typeof x !== 'object' || typeof x.note !== 'string' || (!x.note.trim() && !alt.length)) return;
         out[k] = { label: typeof x.label === 'string' && x.label.trim() ? x.label.trim() : k, note: x.note };
+        if (alt.length) out[k].alt = alt;
       });
       return Object.keys(out).length ? out : undefined;
     }
@@ -1195,7 +1214,9 @@
           if (k && typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) folderColors[k] = v;
         });
       }
-      return { activePageId, pages, folders, terms, images, folderColors };
+      const cores = {};
+      if (parsed.cores && typeof parsed.cores === 'object') Object.keys(parsed.cores).forEach((k) => { if (typeof parsed.cores[k] === 'string' && parsed.cores[k].trim()) cores[k] = parsed.cores[k]; });
+      return { activePageId, pages, folders, terms, images, folderColors, cores };
     }
 
     function loadWorkspace() {
@@ -4181,7 +4202,7 @@
           else { const target = pageOf(t.pageId); if (target && target.id !== workspace.activePageId) return 'map'; }
         }
         const ln = localNote(node, key);
-        return ln && (ln.note || '').trim() ? 'note' : '';
+        return ln && (ln.note || '').trim() ? 'note' : (ln && ln.alt && ln.alt.length ? 'alt' : '');
       };
       function occurrences(key) {
         const res = [];
@@ -4218,7 +4239,7 @@
           }
           const a = el('span', `term-link ${kind}`, s.t);
           a.dataset.term = s.key;
-          a.title = kind === 'map' ? '🗺 اضغط للانتقال للخريطة' : kind === 'word' ? '🔗 اضغط للانتقال للكلمة المربوطة' : '📝 اضغط لعرض الملاحظة';
+          a.title = kind === 'map' ? '🗺 اضغط للانتقال للخريطة' : kind === 'word' ? '🔗 اضغط للانتقال للكلمة المربوطة' : kind === 'alt' ? '🟢 ملاحظات من مواضيع تانية، اضغط للعرض أو لكتابة ملاحظة لهذا الموضوع' : '📝 اضغط لعرض الملاحظة';
           view.appendChild(a);
         });
         view.style.left = `${ta.offsetLeft}px`; view.style.top = `${ta.offsetTop}px`;
@@ -4450,7 +4471,7 @@
         if (!popKey) { pop.classList.add('hidden'); return; }
         const key = popKey, node = popNode; popKey = null; popNode = null; pop.classList.add('hidden');
         const ln = localNote(node, key);
-        if (ln && !(ln.note || '').trim()) { delete node.notes[key]; if (!Object.keys(node.notes).length) delete node.notes; }
+        if (ln && !(ln.note || '').trim() && !(ln.alt && ln.alt.length)) { delete node.notes[key]; if (!Object.keys(node.notes).length) delete node.notes; }
         saveWorkspace();
         if (termKind(key, node) !== popKind) setTimeout(() => { renderNodes(); renderEdges(); }, 0);
       }
@@ -4468,11 +4489,56 @@
         ta.rows = 3; ta.dir = 'auto'; ta.value = ln.note || ''; ta.placeholder = 'اكتب الملاحظة…';
         nb.dir = 'auto';
         ta.addEventListener('input', () => { ln.note = ta.value; saveWorkspace(); });
+        // نفس الكلمة في صفحات تانية: تبويبات حسب السياق (الأقرب أولاً)
+        let view = -1; const others = [];
+        workspace.pages.forEach((p) => p.nodes.forEach((n) => {
+          const l2 = n !== node && n.notes && n.notes[key];
+          if (l2 && (l2.note || '').trim()) others.push({ p, n, l: l2 });
+        }));
+        const here = getActivePage().folder || '';
+        others.sort((a, b) => ((b.p.folder || '') === here) - ((a.p.folder || '') === here));
+        (ln.alt || []).forEach((a) => { if (!others.some((o) => o.p.id === a.pg)) others.push({ p: workspace.pages.find((x) => x.id === a.pg) || { id: a.pg, title: a.t || 'موضوع آخر', folder: '' }, n: null, l: { note: a.note } }); });
+        if (!(ln.note || '').trim() && others.length) { view = 0; editing = false; }
+        const who = el('div', 'who');
+        const title = (p) => (typeof topicTitle === 'function' ? topicTitle(p) : p.title);
+        const tabsEl = others.length ? el('div', 'tabs') : null;
+        const drawTabs = () => {
+          if (!tabsEl) return; tabsEl.textContent = '';
+          who.textContent = view < 0 ? `📌 ملاحظة موضوع: ${title(getActivePage())}` : `📌 هذه الملاحظة خاصة بموضوع: ${title(others[view].p)}${others[view].p.folder ? ' (' + others[view].p.folder.split('/').join(' ‹ ') + ')' : ''}`;
+          const mk = (txt, i, tip) => { const b = el('button', 'tb' + (view === i ? ' on' : ''), txt); b.title = tip || ''; b.addEventListener('click', () => { view = i; drawTabs(); paint(); }); tabsEl.appendChild(b); };
+          mk('هنا ✓', -1, title(getActivePage()));
+          others.forEach((o, i) => mk(title(o.p), i, title(o.p)));
+          if (view >= 0 && others[view].n && typeof jump === 'function') { const g = el('button', 'tb go', '↗ انتقال'); g.addEventListener('click', () => { closePop(); jump(others[view].p, others[view].n); }); tabsEl.appendChild(g); }
+        };
+        // الجوهر المشترك للكلمة (يظهر في كل السياقات)
+        const cores = () => (workspace.cores = workspace.cores || {});
+        const coreBox = el('div', 'core');
+        const coreBtn = el('button', '', '⚙️ + جوهر'); coreBtn.title = 'إضافة جوهر مشترك (الآلية) لهذه الكلمة';
+        const editCore = () => {
+          coreBox.style.display = ''; coreBox.textContent = '';
+          const t = el('textarea'); t.rows = 2; t.dir = 'auto'; t.value = cores()[key] || ''; t.placeholder = 'الآلية المشتركة في سطر…';
+          t.addEventListener('input', () => { if (t.value.trim()) cores()[key] = t.value; else delete cores()[key]; saveWorkspace(); });
+          t.addEventListener('blur', () => { paintCore(); if (typeof paint === 'function') paint(); });
+          coreBox.append(el('span', 'cl', '⚙️ الجوهر'), t); t.focus();
+        };
+        const paintCore = () => {
+          coreBox.textContent = ''; const txt = cores()[key] || '';
+          if (!txt) { coreBox.style.display = 'none'; return; }
+          coreBox.style.display = '';
+          const body = el('div', 'cb2', txt); body.dir = 'auto';
+          if (!reading()) body.addEventListener('click', editCore);
+          coreBox.append(el('span', 'cl', '⚙️ الجوهر'), body);
+        };
+        coreBtn.addEventListener('click', editCore);
+        paintCore();
         const paint = () => {
-          nb.textContent = ln.note || '';
-          nb.style.display = editing ? 'none' : ''; ta.style.display = editing ? '' : 'none';
+          const cur = view < 0, ed_ = cur && editing;
+          nb.textContent = cur ? (ln.note || (others.length ? 'ما في ملاحظة لهذا الموضوع بعد. اضغط ✎ لكتابتها' : '')) : others[view].l.note;
+          nb.style.display = ed_ ? 'none' : ''; ta.style.display = ed_ ? '' : 'none'; ed.style.display = cur ? '' : 'none';
           ed.textContent = editing ? '✔' : '✎'; ed.title = editing ? 'تم' : 'تعديل الملاحظة';
-          if (editing) ta.focus();
+          coreBtn.style.display = (cur && editing && !cores()[key]) ? '' : 'none';
+          if (cur && editing) ta.focus();
+          drawTabs();
         };
         ed.addEventListener('click', () => {
           editing = !editing;
@@ -4488,8 +4554,8 @@
         const r = el('div', 'r'), ok = el('button', '', 'إغلاق'), del = el('button', 'm', '🗑 حذف');
         ok.addEventListener('click', closePop);
         del.addEventListener('click', () => { ln.note = ''; closePop(); });
-        if (reading()) r.append(ok); else r.append(ok, del);
-        pop.append(head, nb, ta, r);
+        if (reading()) r.append(ok); else r.append(coreBtn, ok, del);
+        pop.append(...[head, coreBox, tabsEl, tabsEl && who, nb, ta, r].filter(Boolean));
         pop.classList.remove('hidden');
         paint();
         const w = 270, h = pop.offsetHeight || 140;
@@ -4738,6 +4804,78 @@
         updateTermBar();
       };
       renderNodes(); renderEdges();
+    })();
+
+    // ===== تحديد متعدد + نسخ/لصق عقد بين الصفحات =====
+    (function () {
+      const sel = new Set(); let mode = false, clip = null;
+      const btn = document.getElementById('sel-mode-btn');
+      const bar = document.createElement('div'); bar.id = 'sel-bar';
+      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      const info = document.createElement('span');
+      const mk = (txt, fn, cls, tip) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; if (tip) b.title = tip; b.addEventListener('click', fn); return b; };
+      const lkLab = document.createElement('label'), lkCb = document.createElement('input'); lkCb.type = 'checkbox'; lkLab.append(lkCb, document.createTextNode('🔗 اربطها بالأصل'));
+      lkLab.title = 'تظهر شارة 🔗 تنقلك بين النسخة والأصل';
+      const bBr = mk('+ الفروع', () => { addDesc(); upd(); }, '', 'يضيف كل ما يتفرع من العقد المحددة');
+      const bCopy = mk('📋 نسخ', doCopy, 'pri');
+      const bPaste = mk('📥 لصق', doPaste, 'pri', 'يلصق في الصفحة الحالية');
+      const bX = mk('✕', () => setMode(false));
+      bar.append(info, bBr, bCopy, bPaste, lkLab, bX); document.body.appendChild(bar);
+      const page = () => getActivePage();
+      function paint() { nodesLayer.querySelectorAll('.mind-node').forEach((el) => el.classList.toggle('msel', sel.has(el.dataset.nodeId))); }
+      function upd() {
+        bar.style.display = mode ? 'flex' : 'none';
+        info.textContent = clip ? `محدد ${sel.size} · في الحافظة ${clip.nodes.length}` : `محدد ${sel.size}`;
+        bPaste.style.display = clip ? '' : 'none'; lkLab.style.display = clip ? '' : 'none';
+        btn.classList.toggle('bg-emerald-600', mode); btn.classList.toggle('text-white', mode); paint();
+      }
+      function setMode(on) { mode = on; if (!on) sel.clear(); upd(); }
+      btn.addEventListener('click', () => setMode(!mode));
+      function toggle(id) { if (sel.has(id)) sel.delete(id); else sel.add(id); upd(); }
+      function hit(e) { const m = e.target.closest && e.target.closest('.mind-node'); return m ? m.dataset.nodeId : null; }
+      nodesLayer.addEventListener('pointerdown', (e) => {
+        if (!mode && !e.shiftKey) return;
+        const id = hit(e); if (!id) return;
+        e.stopPropagation(); e.preventDefault();
+        if (!mode) { mode = true; }
+        toggle(id);
+      }, true);
+      nodesLayer.addEventListener('click', (e) => { if ((mode || e.shiftKey) && hit(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
+      function addDesc() {
+        const p = page(), q = [...sel];
+        while (q.length) { const id = q.pop(); p.edges.forEach((ed) => { if (ed.from === id && !sel.has(ed.to)) { sel.add(ed.to); q.push(ed.to); } }); }
+      }
+      function doCopy() {
+        const p = page(), nodes = p.nodes.filter((n) => sel.has(n.id));
+        if (!nodes.length) { showToast('حدد عقدة واحدة على الأقل'); return; }
+        clip = { pid: p.id, nodes: JSON.parse(JSON.stringify(nodes)), edges: JSON.parse(JSON.stringify(p.edges.filter((ed) => sel.has(ed.from) && sel.has(ed.to)))) };
+        sel.clear(); upd(); showToast(`تم نسخ ${clip.nodes.length} عقدة ✓ روح للصفحة التانية واضغط لصق`);
+      }
+      function doPaste() {
+        if (!clip) return;
+        const p = page(), link = lkCb.checked, src = workspace.pages.find((x) => x.id === clip.pid);
+        const xs = clip.nodes.map((n) => n.x), ys = clip.nodes.map((n) => n.y);
+        const x1 = Math.max(...clip.nodes.map((n) => n.x + n.w)), y1 = Math.max(...clip.nodes.map((n) => n.y + n.h));
+        const c = getVisibleViewportCenterWorld();
+        const dx = c.x - (Math.min(...xs) + x1) / 2, dy = c.y - (Math.min(...ys) + y1) / 2, map = {};
+        clip.nodes.forEach((n) => {
+          const nn = JSON.parse(JSON.stringify(n)); map[n.id] = nn.id = uid('node'); nn.x += dx; nn.y += dy;
+          if (link) {
+            const orig = src && src.nodes.find((x) => x.id === n.id);
+            if (orig) { orig.lk = orig.lk || uid('lk'); nn.lk = orig.lk; } else delete nn.lk;
+          } else delete nn.lk;
+          if (nn.notes && clip.pid !== p.id) Object.keys(nn.notes).forEach((k) => {
+            const e = nn.notes[k], alt = [...(e.alt || [])];
+            if ((e.note || '').trim()) alt.push({ pg: clip.pid, note: e.note, t: src ? src.title : '' });
+            e.alt = alt; e.note = ''; if (!alt.length) delete nn.notes[k];
+          });
+          p.nodes.push(nn);
+        });
+        clip.edges.forEach((ed) => p.edges.push({ ...ed, id: uid('edge'), from: map[ed.from], to: map[ed.to] }));
+        renderNodes(); renderEdges(); saveWorkspace(); showToast(`تم لصق ${clip.nodes.length} عقدة ✓`); upd();
+      }
+      const _r = renderNodes; renderNodes = function () { _r(); paint(); };
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode) setMode(false); });
     })();
   </script>
 </body>
