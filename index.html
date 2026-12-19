@@ -499,6 +499,11 @@
     .term-link.alt{color:#065f46;background:rgba(16,185,129,.30);border-bottom-color:#10b981}
     html.dark .term-link.alt{color:#a7f3d0;background:rgba(16,185,129,.38)}
     .term-pop .who{font-size:11px;font-weight:800;opacity:.85;margin-bottom:5px}
+    #ai-panel{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:70;display:none;width:min(94vw,520px);max-height:80vh;overflow:auto;padding:12px;border-radius:16px;background:#0f172af7;border:1px solid #8b5cf6;color:#e2e8f0;font-size:12px;box-shadow:0 10px 40px #000a}
+    #ai-panel textarea,#ai-panel input{width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:6px 8px;font-size:12px;margin:3px 0}
+    #ai-panel button{border:1px solid #475569;background:#1e293b;color:inherit;border-radius:9px;padding:4px 10px;font-weight:700;font-size:12px}
+    #ai-panel button.pri{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
+    #ai-panel .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}
     .term-link.map{color:#1d4ed8;background:rgba(37,99,235,.28);border-bottom-color:#2563eb}
     .term-link.word{color:#7e22ce;background:rgba(147,51,234,.28);border-bottom-color:#9333ea}
     .term-link.note{color:#9a3412;background:rgba(249,115,22,.34);border-bottom-color:#ea580c}
@@ -561,6 +566,7 @@
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
       <button id="sel-mode-btn" type="button" title="تحديد عدة عقد لنسخها لصفحة تانية (Shift+ضغط على الكمبيوتر)" class="tool-btn subtle">☑ تحديد</button>
+      <button id="ai-btn" type="button" title="مساعد ذكاء صناعي (Gemini) يوسّع ويرتّب الفروع بأسلوبك" class="tool-btn subtle">✨ ذكاء</button>
         <button id="note-btn" type="button" class="tool-btn subtle" title="ملاحظة للصفحة: تظهر زي العقدة، اسحبها لأي مكان واضغطها للكتابة" aria-label="ملاحظة للصفحة">📝</button>
         <button id="link-btn" type="button" class="tool-btn subtle" title="ربط العنصر المحدد بمعلومة في صفحة تانية" aria-label="ربط بين الصفحات">🔗</button>
         <button id="term-btn" type="button" class="tool-btn subtle" title="ربط كلمة بخريطة تشرحها أو بملاحظة (حدد الكلمة أولاً)" aria-label="ربط كلمة">🔖</button>
@@ -4876,6 +4882,110 @@
       }
       const _r = renderNodes; renderNodes = function () { _r(); paint(); };
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode) setMode(false); });
+    })();
+
+    // ===== مساعد الذكاء الصناعي (Gemini) =====
+    (function () {
+      const LS = 'nx_ai_cfg';
+      const cfg = (() => { try { return Object.assign({ key: '', model: 'gemini-flash-latest', style: '' }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { key: '', model: 'gemini-flash-latest', style: '' }; } })();
+      const save = () => { try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {} };
+      const $c = (t, a, h) => { const e = document.createElement(t); if (a) e.className = a; if (h != null) e.textContent = h; return e; };
+      const panel = $c('div'); panel.id = 'ai-panel'; panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+      const hubInfo = $c('div', 'row'), ins = $c('textarea'); ins.rows = 3; ins.dir = 'auto'; ins.placeholder = 'شنو تريد؟ مثال: وسّع فروع العقدة دي بالآثار الجانبية والموانع بأسلوبي';
+      const chips = $c('div', 'row');
+      [['وسّع الفروع بأسلوبي', 'وسّع فروع العقدة المحددة بتفاصيل ناقصة بنفس أسلوبي وعمق فروعي'], ['آثار جانبية وموانع', 'أضف الآثار الجانبية والموانع كفروع'], ['رتّب وانقل', 'رتب الفروع بمنطق أفضل وانقل أي عقدة لمكانها الأنسب تحت المحور']].forEach(([l, t]) => { const b = $c('button', '', l); b.type = 'button'; b.addEventListener('click', () => { ins.value = t; }); chips.appendChild(b); });
+      const run = $c('button', 'pri', '✨ نفّذ'), undo = $c('button', '', '↶ تراجع'), gear = $c('button', '', '⚙'), close = $c('button', '', '✕');
+      [run, undo, gear, close].forEach((b) => b.type = 'button'); undo.style.display = 'none';
+      const status = $c('div'); status.style.cssText = 'margin:6px 0;line-height:1.6;white-space:pre-wrap';
+      const set = $c('div'); set.style.display = 'none';
+      const kIn = $c('input'); kIn.type = 'password'; kIn.placeholder = 'Gemini API key'; kIn.value = cfg.key; kIn.dir = 'ltr';
+      const mIn = $c('input'); mIn.placeholder = 'اسم الموديل'; mIn.value = cfg.model; mIn.dir = 'ltr';
+      const sIn = $c('textarea'); sIn.rows = 3; sIn.dir = 'auto'; sIn.placeholder = 'قواعد أسلوبي (اختياري): مثلاً مختصر، أسهم →، أسماء الأدوية إنجليزي، 3 مستويات بحد أقصى'; sIn.value = cfg.style;
+      const note = $c('div', '', 'المفتاح بيتخزن في جهازك بس (خارج بياناتك وملفات التصدير). النص المرسل بيروح لخوادم Google. راجع أي محتوى طبي يضيفه الذكاء قبل الاعتماد عليه.'); note.style.cssText = 'opacity:.7;font-size:11px;line-height:1.5';
+      set.append(kIn, mIn, sIn, note);
+      const top = $c('div', 'row'); top.append(run, undo, gear, close);
+      panel.append(hubInfo, ins, chips, top, status, set); document.body.appendChild(panel);
+      gear.addEventListener('click', () => { set.style.display = set.style.display === 'none' ? '' : 'none'; });
+      close.addEventListener('click', () => { panel.style.display = 'none'; });
+      [kIn, mIn, sIn].forEach((e) => e.addEventListener('input', () => { cfg.key = kIn.value.trim(); cfg.model = mIn.value.trim() || 'gemini-flash-latest'; cfg.style = sIn.value; save(); }));
+      let snap = null;
+      const hub = () => { const p = getActivePage(); return selectedNodeId ? p.nodes.find((n) => n.id === selectedNodeId) : null; };
+      const lab = (n) => (n.text || '').replace(/\s+/g, ' ').trim();
+      document.getElementById('ai-btn').addEventListener('click', () => {
+        panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+        const h = hub(); hubInfo.textContent = h ? `🎯 العقدة المحور: ${lab(h).slice(0, 60)}` : '🎯 ما في عقدة محددة: يشتغل على الصفحة كلها';
+        if (!cfg.key) { set.style.display = ''; status.textContent = 'ضع مفتاح Gemini API في الإعدادات (⚙) أولاً.'; }
+      });
+      const kids = (p, id) => p.edges.filter((e) => e.from === id).map((e) => p.nodes.find((n) => n.id === e.to)).filter(Boolean);
+      const outline = (p, rootIds, ids, lim) => {
+        const out = [], seen = new Set();
+        const go = (n, d) => { if (seen.has(n.id) || out.join('\n').length > lim) return; seen.add(n.id); out.push('  '.repeat(d) + (ids ? `[${n.id}] ` : '- ') + lab(n).slice(0, 160)); kids(p, n.id).forEach((c) => go(c, d + 1)); };
+        rootIds.forEach((id) => { const n = p.nodes.find((x) => x.id === id); if (n) go(n, 0); });
+        return out.join('\n');
+      };
+      const roots = (p) => p.nodes.filter((n) => !p.edges.some((e) => e.to === n.id)).map((n) => n.id);
+      function examples(cur) {
+        const here = cur.folder || '';
+        return workspace.pages.filter((p) => p.id !== cur.id && p.nodes.length > 3)
+          .sort((a, b) => (((b.folder || '') === here) - ((a.folder || '') === here)) || (b.nodes.length - a.nodes.length)).slice(0, 3)
+          .map((p) => `### ${p.title}\n${outline(p, roots(p), false, 2500)}`).join('\n\n');
+      }
+      async function callGemini(sys, user) {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+        const t = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((x) => x.text || '').join('');
+        return JSON.parse(t.replace(/^```json|^```|```$/gm, '').trim());
+      }
+      function layout(p, rootId, dir) {
+        const GX = 90, GY = 22, seen = new Set(), H = {};
+        const sh = (id) => { if (H[id] != null) return H[id]; const n = p.nodes.find((x) => x.id === id); H[id] = n.h; if (seen.has(id)) return n.h; seen.add(id); const ks = kids(p, id); if (ks.length) H[id] = Math.max(n.h, ks.reduce((a, k) => a + sh(k.id), 0) + GY * (ks.length - 1)); return H[id]; };
+        const done = new Set();
+        const place = (n) => { if (done.has(n.id)) return; done.add(n.id); const ks = kids(p, n.id); if (!ks.length) return; const tot = ks.reduce((a, k) => a + sh(k.id), 0) + GY * (ks.length - 1); let y = n.y + n.h / 2 - tot / 2;
+          ks.forEach((k) => { const h = sh(k.id); k.y = Math.round(y + h / 2 - k.h / 2); k.x = Math.round(dir > 0 ? n.x + n.w + GX : n.x - GX - k.w); y += h + GY; place(k); }); };
+        const r = p.nodes.find((n) => n.id === rootId); if (r) place(r);
+      }
+      run.addEventListener('click', async () => {
+        if (!cfg.key) { status.textContent = 'ضع المفتاح أولاً (⚙).'; return; }
+        const goal = ins.value.trim(); if (!goal) { status.textContent = 'اكتب شنو تريد.'; return; }
+        const p = getActivePage(), h = hub();
+        const ctxIds = h ? [h.id] : roots(p);
+        const sys = `You are the assistant inside NexusMed, a personal medical mind-map app used by an Arabic-speaking (Sudanese) medical student. Nodes hold short notes mixing Arabic and English medical terms. Learn the user's writing style from EXAMPLES (brevity, abbreviations, arrows, language mix, branch depth, how topics are broken down) and imitate it exactly. Perform the INSTRUCTION on the CURRENT MAP. Reply ONLY with JSON: {"summary":"one short Arabic sentence","ops":[...]}. Allowed ops: {"op":"add","ref":"a1","parent":"<existing node id or an earlier ref>","text":"..."} ; {"op":"edit","id":"<id>","text":"..."} ; {"op":"move","id":"<id>","parent":"<id or ref>"}. Never delete nodes. At most 40 ops. Keep each node as short as the examples. Do not state medical facts you are unsure about; omit them instead. ${cfg.style ? 'USER STYLE RULES: ' + cfg.style : ''}`;
+        const user = `EXAMPLES (user's other topics):\n${examples(p)}\n\nCURRENT TOPIC: ${p.title}\nCURRENT MAP${h ? ' (subtree of the hub node)' : ''} with ids:\n${outline(p, ctxIds, true, 6000)}\n\nHUB NODE: ${h ? h.id : 'none (use any node id)'}\nINSTRUCTION: ${goal}`;
+        run.disabled = true; status.textContent = '⏳ جاري التفكير…';
+        try {
+          const res = await callGemini(sys, user);
+          const ops = Array.isArray(res.ops) ? res.ops.slice(0, 40) : [];
+          snap = { pid: p.id, nodes: JSON.parse(JSON.stringify(p.nodes)), edges: JSON.parse(JSON.stringify(p.edges)) };
+          const refs = {}, parents = new Set(); let a = 0, ed = 0, mv = 0;
+          const find = (id) => refs[id] || p.nodes.find((n) => n.id === id);
+          const tmpl = h && kids(p, h.id)[0] || h || p.nodes[0] || {};
+          const cdir = (() => { if (h) { const k = kids(p, h.id); if (k.length) { const m = k.reduce((x, n) => x + n.x + n.w / 2, 0) / k.length; return m < h.x + h.w / 2 ? -1 : 1; } } return 1; })();
+          ops.forEach((o) => {
+            if (o.op === 'add' && typeof o.text === 'string' && o.text.trim()) {
+              const par = find(o.parent); if (!par) return;
+              const circ = tmpl.shape === 'circle' && !tmpl.sub, shape = circ ? 'rect' : (tmpl.shape || 'rect'), fs = tmpl.fontSize || 13;
+              let w = tmpl.w || 196, hh = tmpl.h || 82; const lines = Math.ceil(o.text.length * fs * 0.62 / Math.max(60, w - 24)); hh = Math.max(hh, lines * (fs + 7) + 30);
+              const n = { id: uid('node'), note: false, sub: !!tmpl.sub, bare: !!tmpl.bare, shape, x: par.x + par.w + 90, y: par.y, w, h: hh, fontSize: fs, colorId: tmpl.colorId || 'slate', text: o.text.trim() };
+              if (shape === 'rect' && tmpl.shape === 'circle') { n.w = 196; n.h = Math.max(82, hh); n.sub = false; }
+              p.nodes.push(n); if (o.ref) refs[o.ref] = n; p.edges.push({ id: uid('edge'), from: par.id, to: n.id, label: '' }); parents.add(par.id); a++;
+            } else if (o.op === 'edit' && typeof o.text === 'string') { const n = find(o.id); if (n && o.text.trim()) { n.text = o.text.trim(); ed++; } }
+            else if (o.op === 'move') { const n = find(o.id), par = find(o.parent); if (n && par && n.id !== par.id) { p.edges = p.edges.filter((e) => e.to !== n.id); p.edges.push({ id: uid('edge'), from: par.id, to: n.id, label: '' }); parents.add(par.id); mv++; } }
+          });
+          if (h) layout(p, h.id, cdir); else parents.forEach((id) => layout(p, id, 1));
+          renderNodes(); renderEdges(); saveWorkspace();
+          undo.style.display = ''; status.textContent = `✓ ${res.summary || 'تم'}\nأضفت ${a} · عدّلت ${ed} · نقلت ${mv}. راجع المحتوى الطبي قبل الاعتماد عليه.`;
+        } catch (err) { status.textContent = '⚠ ' + (err && err.message ? err.message : err); }
+        run.disabled = false;
+      });
+      undo.addEventListener('click', () => {
+        if (!snap) return; const p = workspace.pages.find((x) => x.id === snap.pid); if (!p) return;
+        p.nodes = snap.nodes; p.edges = snap.edges; snap = null; undo.style.display = 'none';
+        if (getActivePage().id === p.id) { renderNodes(); renderEdges(); } saveWorkspace(); status.textContent = 'تم التراجع ✓';
+      });
     })();
   </script>
 </body>
