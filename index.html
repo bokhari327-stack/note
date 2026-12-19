@@ -1876,6 +1876,25 @@
     }
 
     // Render all .shape-rect and .shape-circle nodes
+    // ===== نطق الأسماء الإنجليزية (Web Speech API) =====
+    let _enVoice = null;
+    function pickEnVoice() {
+      const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+      _enVoice = vs.find((v) => /^en-US/i.test(v.lang) && /Google|Samantha|Aria|Jenny|Natural/i.test(v.name)) ||
+                 vs.find((v) => /^en-US/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+    }
+    if (window.speechSynthesis) { pickEnVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickEnVoice); }
+    function speakEnglish(text) {
+      if (!window.speechSynthesis) { showToast('المتصفح ما بيدعم النطق'); return; }
+      const words = (text.match(/[A-Za-z][A-Za-z0-9'\-]*(?:\s+[A-Za-z][A-Za-z0-9'\-]*)*/g) || []).join('. ');
+      if (!words) { showToast('ما لقيت كلمة إنجليزية للنطق'); return; }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(words);
+      u.lang = 'en-US'; u.rate = 0.8;
+      if (_enVoice) u.voice = _enVoice;
+      speechSynthesis.speak(u);
+    }
+
     function renderNodes() {
       const page = getActivePage();
       const isDark = document.documentElement.classList.contains('dark');
@@ -1988,6 +2007,19 @@
           saveWorkspace();
         });
         actionBar.appendChild(fontUpBtn);
+
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.className = 'px-1.5 py-0.5 rounded hover:bg-emerald-500/25 text-xs';
+        speakBtn.textContent = '🔊';
+        speakBtn.title = 'نطق (لو حددت كلمة بتنطق المحددة بس)';
+        speakBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const ta = el.querySelector('textarea');
+          const sel = ta && ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
+          speakEnglish(sel || node.text || '');
+        });
+        actionBar.appendChild(speakBtn);
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
