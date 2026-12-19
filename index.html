@@ -4903,8 +4903,9 @@
       const sIn = $c('textarea'); sIn.rows = 3; sIn.dir = 'auto'; sIn.placeholder = 'قواعد أسلوبي (اختياري): مثلاً مختصر، أسهم →، أسماء الأدوية إنجليزي، 3 مستويات بحد أقصى'; sIn.value = cfg.style;
       const note = $c('div', '', 'المفتاح بيتخزن في جهازك بس (خارج بياناتك وملفات التصدير). النص المرسل بيروح لخوادم Google. راجع أي محتوى طبي يضيفه الذكاء قبل الاعتماد عليه.'); note.style.cssText = 'opacity:.7;font-size:11px;line-height:1.5';
       set.append(kIn, mIn, sIn, note);
+      const tidyLab = $c('label', 'row'), tidy = $c('input'); tidy.type = 'checkbox'; tidy.style.width = 'auto'; tidyLab.append(tidy, document.createTextNode('ترتيب شجري منتظم (يحرك العقد الموجودة). الافتراضي: يتبع نمطك ولا يحرك شيء'));
       const top = $c('div', 'row'); top.append(run, undo, gear, close);
-      panel.append(hubInfo, ins, chips, top, status, set); document.body.appendChild(panel);
+      panel.append(hubInfo, ins, chips, tidyLab, top, status, set); document.body.appendChild(panel);
       gear.addEventListener('click', () => { set.style.display = set.style.display === 'none' ? '' : 'none'; });
       close.addEventListener('click', () => { panel.style.display = 'none'; });
       [kIn, mIn, sIn].forEach((e) => e.addEventListener('input', () => { cfg.key = kIn.value.trim(); cfg.model = mIn.value.trim() || 'gemini-flash-latest'; cfg.style = sIn.value; save(); }));
@@ -4919,8 +4920,10 @@
       const kids = (p, id) => p.edges.filter((e) => e.from === id).map((e) => p.nodes.find((n) => n.id === e.to)).filter(Boolean);
       const outline = (p, rootIds, ids, lim) => {
         const out = [], seen = new Set();
-        const go = (n, d) => { if (seen.has(n.id) || out.join('\n').length > lim) return; seen.add(n.id); out.push('  '.repeat(d) + (ids ? `[${n.id}] ` : '- ') + lab(n).slice(0, 160)); kids(p, n.id).forEach((c) => go(c, d + 1)); };
-        rootIds.forEach((id) => { const n = p.nodes.find((x) => x.id === id); if (n) go(n, 0); });
+        const go = (n, d, lbl) => { if (seen.has(n.id) || out.join('\n').length > lim) return; seen.add(n.id);
+          out.push('  '.repeat(d) + (lbl ? `--[${lbl}]--> ` : '') + (ids ? `[${n.id}] ` : '- ') + lab(n).slice(0, 200).replace(/\n/g, ' / '));
+          kids(p, n.id).forEach((c) => { const e = p.edges.find((x) => x.from === n.id && x.to === c.id); go(c, d + 1, e && e.label && e.label.trim() !== '→' ? e.label.trim() : ''); }); };
+        rootIds.forEach((id) => { const n = p.nodes.find((x) => x.id === id); if (n) go(n, 0, ''); });
         return out.join('\n');
       };
       const roots = (p) => p.nodes.filter((n) => !p.edges.some((e) => e.to === n.id)).map((n) => n.id);
@@ -4948,34 +4951,95 @@
           ks.forEach((k) => { const h = sh(k.id); k.y = Math.round(y + h / 2 - k.h / 2); k.x = Math.round(dir > 0 ? n.x + n.w + GX : n.x - GX - k.w); y += h + GY; place(k); }); };
         const r = p.nodes.find((n) => n.id === rootId); if (r) place(r);
       }
+      // ----- تعلّم هندسة خرائطك وتمديد نفس النمط للعقد الجديدة (بدون تحريك الموجود) -----
+      const Cc = (n) => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
+      const med = (a, d) => { if (!a.length) return d; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+      function learn() {
+        const R = [], groups = []; let sx = 0, sy = 0, ax = 0, ay = 0;
+        workspace.pages.forEach((pg) => {
+          const by = {};
+          pg.edges.forEach((e) => {
+            const a = pg.nodes.find((n) => n.id === e.from), b = pg.nodes.find((n) => n.id === e.to); if (!a || !b) return;
+            const ca = Cc(a), cb = Cc(b), dx = cb.x - ca.x, dy = cb.y - ca.y;
+            R.push(Math.hypot(dx, dy)); sx += dx; sy += dy; ax += Math.abs(dx); ay += Math.abs(dy); (by[a.id] = by[a.id] || []).push(b);
+          });
+          Object.values(by).forEach((ch) => { if (ch.length > 1) groups.push(ch); });
+        });
+        const horiz = ax >= ay, S = [];
+        groups.forEach((ch) => { const o = [...ch].sort((m, n) => horiz ? Cc(m).y - Cc(n).y : Cc(m).x - Cc(n).x); for (let i = 1; i < o.length; i++) S.push(Math.hypot(Cc(o[i]).x - Cc(o[i - 1]).x, Cc(o[i]).y - Cc(o[i - 1]).y)); });
+        return { r: med(R, 260), sp: med(S, 110), dir: horiz ? { x: sx >= 0 ? 1 : -1, y: 0 } : { x: 0, y: sy >= 0 ? 1 : -1 } };
+      }
+      function placeNew(p, par, n, L) {
+        const cp = Cc(par), inE = p.edges.find((e) => e.to === par.id), gr = inE && p.nodes.find((x) => x.id === inE.from), sibs = kids(p, par.id).filter((k) => k !== n);
+        let d;
+        if (gr) { const cg = Cc(gr); d = { x: cp.x - cg.x, y: cp.y - cg.y }; }
+        else if (sibs.length) { const m = sibs.reduce((a, k) => ({ x: a.x + Cc(k).x / sibs.length, y: a.y + Cc(k).y / sibs.length }), { x: 0, y: 0 }); d = { x: m.x - cp.x, y: m.y - cp.y }; }
+        else d = { ...L.dir };
+        const l = Math.hypot(d.x, d.y) || 1; d = { x: d.x / l, y: d.y / l };
+        const q = { x: -d.y, y: d.x };
+        const need = Math.abs(d.x) * (par.w + n.w) / 2 + Math.abs(d.y) * (par.h + n.h) / 2 + 50;
+        const r = Math.max(need, sibs.length ? med(sibs.map((k) => Math.hypot(Cc(k).x - cp.x, Cc(k).y - cp.y)), L.r) : L.r);
+        const sp = Math.max(L.sp, Math.abs(q.x) * n.w + Math.abs(q.y) * n.h + 14);
+        const ps = sibs.map((k) => (Cc(k).x - cp.x) * q.x + (Cc(k).y - cp.y) * q.y);
+        let off = 0, side = 1;
+        if (ps.length) { const mx = Math.max(...ps), mn = Math.min(...ps); if (Math.abs(mx) <= Math.abs(mn)) { off = mx + sp; side = 1; } else { off = mn - sp; side = -1; } }
+        off += (Math.random() - 0.5) * sp * 0.25; const rr = r + (Math.random() - 0.5) * r * 0.12;
+        let x = 0, y = 0;
+        for (let t = 0; t < 40; t++) {
+          x = cp.x + d.x * rr + q.x * off - n.w / 2; y = cp.y + d.y * rr + q.y * off - n.h / 2;
+          if (!p.nodes.some((o) => o !== n && x < o.x + o.w + 26 && x + n.w > o.x - 26 && y < o.y + o.h + 26 && y + n.h > o.y - 26)) break;
+          if (t % 3 === 2) rr += 40; else off += side * sp * 0.5;
+        }
+        return { x: Math.round(x), y: Math.round(y) };
+      }
+      function learnStyle() {
+        const B = [[], [], []];
+        workspace.pages.forEach((pg) => {
+          const depth = {}, q = pg.nodes.filter((n) => !pg.edges.some((e) => e.to === n.id)).map((r) => (depth[r.id] = 0, r));
+          while (q.length) { const c = q.shift(); pg.edges.filter((e) => e.from === c.id).forEach((e) => { if (depth[e.to] == null) { depth[e.to] = depth[c.id] + 1; const k = pg.nodes.find((n) => n.id === e.to); if (k) q.push(k); } }); }
+          pg.nodes.forEach((n) => { if (!n.note) B[Math.min(depth[n.id] || 0, 2)].push(n); });
+        });
+        const key = (n) => n.shape + '|' + !!n.sub + '|' + !!n.bare;
+        const mode = (a, fn) => { const m = {}; a.forEach((x) => { const k = fn(x); m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort((x, y) => m[y] - m[x])[0]; };
+        return B.map((a) => {
+          if (!a.length) a = B.find((b) => b.length) || [];
+          if (!a.length) return { shape: 'rect', sub: false, bare: false, colorId: 'slate', fontSize: 13, w: 196, h: 82 };
+          const k = mode(a, key), [shape, sub, bare] = k.split('|'), same = a.filter((n) => key(n) === k);
+          return { shape, sub: sub === 'true', bare: bare === 'true', colorId: mode(same, (n) => n.colorId || 'slate'), fontSize: med(same.map((n) => n.fontSize || 13), 13), w: med(same.map((n) => n.w), 196), h: med(same.map((n) => n.h), 82) };
+        });
+      }
+      const depthOf = (p, n) => { let d = 0, c = n; const seen = new Set(); while (c && !seen.has(c.id)) { seen.add(c.id); const e = p.edges.find((x) => x.to === c.id); if (!e) break; c = p.nodes.find((x) => x.id === e.from); d++; } return d; };
+      const shiftSub = (p, n, dx, dy) => { const seen = new Set([n.id]), q = [n]; while (q.length) { const c = q.pop(); c.x += dx; c.y += dy; kids(p, c.id).forEach((k) => { if (!seen.has(k.id)) { seen.add(k.id); q.push(k); } }); } };
       run.addEventListener('click', async () => {
         if (!cfg.key) { status.textContent = 'ضع المفتاح أولاً (⚙).'; return; }
         const goal = ins.value.trim(); if (!goal) { status.textContent = 'اكتب شنو تريد.'; return; }
         const p = getActivePage(), h = hub();
         const ctxIds = h ? [h.id] : roots(p);
-        const sys = `You are the assistant inside NexusMed, a personal medical mind-map app used by an Arabic-speaking (Sudanese) medical student. Nodes hold short notes mixing Arabic and English medical terms. Learn the user's writing style from EXAMPLES (brevity, abbreviations, arrows, language mix, branch depth, how topics are broken down) and imitate it exactly. Perform the INSTRUCTION on the CURRENT MAP. Reply ONLY with JSON: {"summary":"one short Arabic sentence","ops":[...]}. Allowed ops: {"op":"add","ref":"a1","parent":"<existing node id or an earlier ref>","text":"..."} ; {"op":"edit","id":"<id>","text":"..."} ; {"op":"move","id":"<id>","parent":"<id or ref>"}. Never delete nodes. At most 40 ops. Keep each node as short as the examples. Do not state medical facts you are unsure about; omit them instead. ${cfg.style ? 'USER STYLE RULES: ' + cfg.style : ''}`;
+        const sys = `You are the assistant inside NexusMed, a personal medical mind-map app used by an Arabic-speaking (Sudanese) medical student. Nodes hold short notes mixing Arabic and English medical terms. Learn the user's writing style from EXAMPLES (brevity, abbreviations, arrows, language mix, branch depth, how topics are broken down) and imitate it exactly. Perform the INSTRUCTION on the CURRENT MAP. Reply ONLY with JSON: {"summary":"one short Arabic sentence","ops":[...]}. Allowed ops: {"op":"add","ref":"a1","parent":"<existing node id or an earlier ref>","label":"short edge label","text":"..."} ; {"op":"edit","id":"<id>","text":"..."} ; {"op":"move","id":"<id>","parent":"<id or ref>"}. Never delete nodes. Mimic the user's structure: group related items as ONE node with a numbered list written with newlines (1.xxx\\n2.yyy) exactly like the examples instead of many tiny nodes; every new branch gets a short edge label in the user's own wording (see the --[label]--> parts in the examples, e.g. indications, side effects, types); keep the same depth and breadth per topic as the examples. At most 40 ops. Keep each node as short as the examples. Do not state medical facts you are unsure about; omit them instead. ${cfg.style ? 'USER STYLE RULES: ' + cfg.style : ''}`;
         const user = `EXAMPLES (user's other topics):\n${examples(p)}\n\nCURRENT TOPIC: ${p.title}\nCURRENT MAP${h ? ' (subtree of the hub node)' : ''} with ids:\n${outline(p, ctxIds, true, 6000)}\n\nHUB NODE: ${h ? h.id : 'none (use any node id)'}\nINSTRUCTION: ${goal}`;
         run.disabled = true; status.textContent = '⏳ جاري التفكير…';
         try {
           const res = await callGemini(sys, user);
           const ops = Array.isArray(res.ops) ? res.ops.slice(0, 40) : [];
           snap = { pid: p.id, nodes: JSON.parse(JSON.stringify(p.nodes)), edges: JSON.parse(JSON.stringify(p.edges)) };
-          const refs = {}, parents = new Set(); let a = 0, ed = 0, mv = 0;
+          const refs = {}, parents = new Set(); let a = 0, ed = 0, mv = 0; const L = learn(), ST = learnStyle();
           const find = (id) => refs[id] || p.nodes.find((n) => n.id === id);
           const tmpl = h && kids(p, h.id)[0] || h || p.nodes[0] || {};
           const cdir = (() => { if (h) { const k = kids(p, h.id); if (k.length) { const m = k.reduce((x, n) => x + n.x + n.w / 2, 0) / k.length; return m < h.x + h.w / 2 ? -1 : 1; } } return 1; })();
           ops.forEach((o) => {
             if (o.op === 'add' && typeof o.text === 'string' && o.text.trim()) {
               const par = find(o.parent); if (!par) return;
-              const circ = tmpl.shape === 'circle' && !tmpl.sub, shape = circ ? 'rect' : (tmpl.shape || 'rect'), fs = tmpl.fontSize || 13;
-              let w = tmpl.w || 196, hh = tmpl.h || 82; const lines = Math.ceil(o.text.length * fs * 0.62 / Math.max(60, w - 24)); hh = Math.max(hh, lines * (fs + 7) + 30);
-              const n = { id: uid('node'), note: false, sub: !!tmpl.sub, bare: !!tmpl.bare, shape, x: par.x + par.w + 90, y: par.y, w, h: hh, fontSize: fs, colorId: tmpl.colorId || 'slate', text: o.text.trim() };
-              if (shape === 'rect' && tmpl.shape === 'circle') { n.w = 196; n.h = Math.max(82, hh); n.sub = false; }
-              p.nodes.push(n); if (o.ref) refs[o.ref] = n; p.edges.push({ id: uid('edge'), from: par.id, to: n.id, label: '' }); parents.add(par.id); a++;
+              const T = ST[Math.min(depthOf(p, par) + 1, 2)], fs = T.fontSize, txt = o.text.trim();
+              const ls = txt.split('\n'), wNeed = Math.min(Math.max(...ls.map((x) => x.length)) * fs * 0.62 + 34, 280), hNeed = ls.reduce((t, x) => t + Math.ceil((x.length * fs * 0.62 + 10) / Math.max(80, wNeed - 20)), 0) * (fs + 7) + 30;
+              let w, hh;
+              if (T.shape === 'circle') { w = hh = Math.max(T.w, Math.ceil(Math.hypot(wNeed, hNeed))); } else { w = Math.max(T.w, Math.round(wNeed)); hh = Math.max(T.h, Math.round(hNeed)); }
+              const n = { id: uid('node'), note: false, sub: T.sub, bare: T.bare, shape: T.shape, x: 0, y: 0, w, h: hh, fontSize: fs, colorId: T.colorId, text: txt };
+              Object.assign(n, placeNew(p, par, n, L));
+              p.nodes.push(n); if (o.ref) refs[o.ref] = n; p.edges.push({ id: uid('edge'), from: par.id, to: n.id, label: typeof o.label === 'string' ? o.label.trim().slice(0, 28) : '' }); parents.add(par.id); a++;
             } else if (o.op === 'edit' && typeof o.text === 'string') { const n = find(o.id); if (n && o.text.trim()) { n.text = o.text.trim(); ed++; } }
-            else if (o.op === 'move') { const n = find(o.id), par = find(o.parent); if (n && par && n.id !== par.id) { p.edges = p.edges.filter((e) => e.to !== n.id); p.edges.push({ id: uid('edge'), from: par.id, to: n.id, label: '' }); parents.add(par.id); mv++; } }
+            else if (o.op === 'move') { const n = find(o.id), par = find(o.parent); if (n && par && n.id !== par.id) { p.edges = p.edges.filter((e) => e.to !== n.id); p.edges.push({ id: uid('edge'), from: par.id, to: n.id, label: '' }); parents.add(par.id); mv++; if (!tidy.checked) { const np = placeNew(p, par, n, L); shiftSub(p, n, np.x - n.x, np.y - n.y); } } }
           });
-          if (h) layout(p, h.id, cdir); else parents.forEach((id) => layout(p, id, 1));
+          if (tidy.checked) { if (h) layout(p, h.id, cdir); else parents.forEach((id) => layout(p, id, 1)); }
           renderNodes(); renderEdges(); saveWorkspace();
           undo.style.display = ''; status.textContent = `✓ ${res.summary || 'تم'}\nأضفت ${a} · عدّلت ${ed} · نقلت ${mv}. راجع المحتوى الطبي قبل الاعتماد عليه.`;
         } catch (err) { status.textContent = '⚠ ' + (err && err.message ? err.message : err); }
