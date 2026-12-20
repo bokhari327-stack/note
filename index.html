@@ -538,8 +538,8 @@
     .node-action-bar>button:not(.rounded-full){min-height:26px;min-width:26px}
     .node-action-bar>button.rounded-full{width:16px;height:16px;padding:0;margin:0 1px}
     .btn-face{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center;cursor:pointer;background:inherit;border-radius:inherit;overflow:hidden}
-    .btn-face .bt{font-weight:800;line-height:1.35;word-break:break-word}
-    .btn-face .bh{font-size:11px;opacity:.75;font-weight:700}
+    .btn-face .bt{font-weight:900;line-height:1.35;word-break:break-word;opacity:1;text-shadow:none}
+    .btn-face .bh{font-size:12px;opacity:1;font-weight:800;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;background:color-mix(in srgb,currentColor 16%,transparent)}
     .more-card input.ti{flex:1;min-width:0;background:transparent;color:inherit;border:0;border-bottom:1px dashed #f59e0b;outline:0;font:inherit;font-weight:800;margin-inline-end:6px}
     .term-link.map{color:#1d4ed8;background:rgba(37,99,235,.28);border-bottom-color:#2563eb}
     .term-link.word{color:#7e22ce;background:rgba(147,51,234,.28);border-bottom-color:#9333ea}
@@ -2133,9 +2133,10 @@
           ev.stopPropagation();
           const t = await window.aiTidy(node.text || '');
           if (t == null) return;
-          if (t === node.text) { showToast('النص مرتب أصلاً'); return; }
-          node.text = t; saveWorkspace(); renderNodes(); showToast('تم ترتيب النص ✓');
+          if (t === node.text) { node.tidied = node.text; saveWorkspace(); tidyBtn.style.display = 'none'; showToast('النص مرتب أصلاً'); return; }
+          node.text = t; node.tidied = t; saveWorkspace(); renderNodes(); showToast('تم ترتيب النص ✓');
         });
+        tidyBtn.style.display = node.tidied === node.text ? 'none' : '';
         actionBar.appendChild(tidyBtn);
 
         const delBtn = document.createElement('button');
@@ -2186,6 +2187,8 @@
 
         textarea.addEventListener('input', () => {
           node.text = textarea.value;
+          if (node.tidied != null && node.tidied !== node.text) delete node.tidied;
+          if (typeof tidyBtn !== 'undefined') tidyBtn.style.display = node.tidied === node.text ? 'none' : '';
           saveWorkspace();
           if (document.activeElement === textarea) {
             updateAutocompleteForInput(textarea);
@@ -4917,7 +4920,7 @@
     // ===== مساعد الذكاء الصناعي (Gemini) =====
     (function () {
       const LS = 'nx_ai_cfg';
-      const cfg = (() => { try { return Object.assign({ key: '', model: 'gemini-flash-latest', style: '', tidyRules: '' }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { key: '', model: 'gemini-flash-latest', style: '', tidyRules: '' }; } })();
+      const cfg = (() => { try { return Object.assign({ key: '', model: 'gemini-flash-latest', style: '', tidyRules: '', deep: false }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { key: '', model: 'gemini-flash-latest', style: '', tidyRules: '', deep: false }; } })();
       const save = () => { try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {} };
       const $c = (t, a, h) => { const e = document.createElement(t); if (a) e.className = a; if (h != null) e.textContent = h; return e; };
       const panel = $c('div'); panel.id = 'ai-panel'; panel.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -4932,8 +4935,11 @@
       const mIn = $c('input'); mIn.placeholder = 'اسم الموديل'; mIn.value = cfg.model; mIn.dir = 'ltr';
       const sIn = $c('textarea'); sIn.rows = 3; sIn.dir = 'auto'; sIn.placeholder = 'قواعد أسلوبي (اختياري): مثلاً مختصر، أسهم →، أسماء الأدوية إنجليزي، 3 مستويات بحد أقصى'; sIn.value = cfg.style;
       const tIn = $c('textarea'); tIn.rows = 3; tIn.dir = 'auto'; tIn.placeholder = 'قواعد ترتيب النص بالـ🧹 (اختياري): مثلاً كل نقطة في سطر، الترقيم 1. 2. 3.، الأسهم →، العناوين تنتهي بنقطتين'; tIn.value = cfg.tidyRules || '';
+      const deepLab = $c('label', 'row'), deepCb = $c('input'); deepCb.type = 'checkbox'; deepCb.style.width = 'auto'; deepCb.checked = !!cfg.deep;
+      deepLab.append(deepCb, document.createTextNode('ترتيب بتفكير أعمق (أدق مع القواعد المعقدة، لكن أبطأ)'));
+      deepCb.addEventListener('change', () => { cfg.deep = deepCb.checked; save(); });
       const note = $c('div', '', 'المفتاح بيتخزن في جهازك بس (خارج بياناتك وملفات التصدير). النص المرسل بيروح لخوادم Google. راجع أي محتوى طبي يضيفه الذكاء قبل الاعتماد عليه.'); note.style.cssText = 'opacity:.7;font-size:11px;line-height:1.5';
-      set.append(kIn, mIn, sIn, tIn, note);
+      set.append(kIn, mIn, sIn, tIn, deepLab, note);
       const tidyLab = $c('label', 'row'), tidy = $c('input'); tidy.type = 'checkbox'; tidy.style.width = 'auto'; tidyLab.append(tidy, document.createTextNode('ترتيب شجري منتظم (يحرك العقد الموجودة). الافتراضي: يتبع نمطك ولا يحرك شيء'));
       const top = $c('div', 'row'); top.append(run, undo, gear, close);
       panel.append(hubInfo, ins, chips, tidyLab, top, status, set); document.body.appendChild(panel);
@@ -4964,12 +4970,27 @@
           .sort((a, b) => (((b.folder || '') === here) - ((a.folder || '') === here)) || (b.nodes.length - a.nodes.length)).slice(0, 3)
           .map((p) => `### ${p.title}\n${outline(p, roots(p), false, 2500)}`).join('\n\n');
       }
-      async function callGemini(sys, user) {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
-        });
-        const j = await r.json().catch(() => ({}));
+      async function callGemini(sys, user, opts) {
+        opts = opts || {};
+        const gen = { responseMimeType: 'application/json', temperature: opts.fast ? 0 : 0.4 };
+        if (opts.fast) { gen.thinkingConfig = { thinkingBudget: 0 }; if (opts.maxOut) gen.maxOutputTokens = opts.maxOut; }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
+        let retried = false, r, j;
+        for (let tries = 0; tries < 3; tries++) {
+          const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), opts.timeout || 60000);
+          try {
+            r = await fetch(url, {
+              method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+              body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: gen })
+            });
+          } catch (e) { clearTimeout(timer); throw new Error(e && e.name === 'AbortError' ? 'الذكاء اتأخر، جرّب تاني' : (e && e.message) || 'تعذر الاتصال'); }
+          clearTimeout(timer);
+          j = await r.json().catch(() => ({}));
+          if (r.ok) break;
+          if (r.status === 400 && gen.thinkingConfig) { delete gen.thinkingConfig; continue; } // الموديل ما بيقبل إيقاف التفكير
+          if ((r.status === 429 || r.status === 503) && !retried) { retried = true; await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+          break;
+        }
         if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
         const t = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((x) => x.text || '').join('');
         return JSON.parse(t.replace(/^```json|^```|```$/gm, '').trim());
@@ -4980,7 +5001,8 @@
         if (!text || !text.trim()) return text;
         if (!cfg.key) { showToast('ضع مفتاح Gemini في ✨ ذكاء ثم ⚙ عشان الذكاء يرتب'); return null; }
         if (window.__aiTidyBusy) { showToast('الذكاء لسه شغال على ترتيب سابق…'); return null; }
-        window.__aiTidyBusy = true; showToast('⏳ الذكاء يرتب النص…');
+        window.__aiTidyBusy = true; const t0 = Date.now(); showToast('⏳ الذكاء يرتب النص…');
+        const tick = setInterval(() => showToast(`⏳ الذكاء يرتب النص… ${Math.round((Date.now() - t0) / 1000)}s`), 1000);
         const sys = 'You are a text-layout editor for a medical mind-map node. The text mixes Sudanese/Arabic with English medical terms. ' +
           'Your ONLY job is to arrange the layout of the given text the way its author would. NEVER add, remove, translate, summarize, reorder the meaning, or correct any medical content: keep every word, number, drug name and arrow. ' +
           'You may only: merge lines that were broken in the middle of a sentence, put run-together numbered or bulleted items on separate lines, fix spacing and punctuation, and keep Arabic in Arabic and English in English. ' +
@@ -4988,13 +5010,13 @@
           (cfg.style ? 'The author\'s general style notes: ' + cfg.style + '. ' : '') +
           'Reply with JSON only: {"text":"<the arranged text>"}';
         try {
-          const j = await callGemini(sys, JSON.stringify({ text }));
+          const j = await callGemini(sys, JSON.stringify({ text }), cfg.deep ? { fast: false, timeout: 60000 } : { fast: true, timeout: 25000, maxOut: Math.min(8192, Math.max(1024, text.length * 2)) });
           const out = typeof j.text === 'string' ? j.text.trim() : '';
           const a = core(text).length, b = core(out).length;
           if (!out || !a || b < a * 0.88 || b > a * 1.12) { showToast('الذكاء غيّر في المحتوى، ما طبقت النتيجة'); return null; }
           return out;
         } catch (e) { showToast('تعذر الترتيب: ' + (e && e.message ? e.message : e)); return null; }
-        finally { window.__aiTidyBusy = false; }
+        finally { clearInterval(tick); window.__aiTidyBusy = false; }
       };
       function layout(p, rootId, dir) {
         const GX = 90, GY = 22, seen = new Set(), H = {};
@@ -5184,8 +5206,11 @@
       const fb = document.createElement('button'); fb.type = 'button'; fb.textContent = '✨ ترتيب';
       fb.style.cssText = 'position:fixed;z-index:80;display:none;border:0;border-radius:999px;background:#7c3aed;color:#fff;font-weight:800;font-size:12px;padding:5px 12px;box-shadow:0 4px 14px #0007';
       document.body.appendChild(fb); let cur = null, raf = 0, down = false;
+      const nodeOf = (ta) => { const b = ta.closest && ta.closest('[data-node-id]'); return b ? getActivePage().nodes.find((n) => n.id === b.dataset.nodeId) : null; };
       const place = () => {
         if (!cur || !cur.isConnected) { fb.style.display = 'none'; return; }
+        const nd = nodeOf(cur);
+        if (nd && nd.tidied === cur.value) { fb.style.display = 'none'; raf = requestAnimationFrame(place); return; }
         const r = cur.getBoundingClientRect(); fb.style.display = 'block';
         fb.style.left = Math.max(6, Math.min(innerWidth - 96, r.right - 90)) + 'px'; fb.style.top = Math.max(52, r.top - 34) + 'px';
         raf = requestAnimationFrame(place);
@@ -5200,6 +5225,7 @@
         const ta = cur, old = ta.value, v = await window.aiTidy(old);
         if (v == null || !ta.isConnected) return;
         if (v !== old && ta.value === old) { window.__setTa(ta, v); showToast('تم ترتيب النص ✓'); } else showToast('النص مرتب أصلاً');
+        const nd = nodeOf(ta); if (nd && ta.value === (v !== old ? v : old)) { nd.tidied = ta.value; saveWorkspace(); }
       });
     })();
 
@@ -5232,7 +5258,7 @@
       const cards = new Map(), isBtn = (n) => typeof n.btnTitle === 'string';
       const mkCard = (n) => {
         let ta;
-        const tb = () => { const b = document.createElement('button'); b.type = 'button'; b.textContent = '🧹'; b.title = 'ترتيب النص بالذكاء الاصطناعي حسب قواعدك'; b.addEventListener('click', async () => { const old = ta.value, v = await window.aiTidy(old); if (v == null) return; if (v !== old && ta.value === old) { window.__setTa ? window.__setTa(ta, v) : (ta.value = v); ta.dispatchEvent(new Event('input')); showToast('تم ترتيب النص ✓'); } else showToast('النص مرتب أصلاً'); }); return b; };
+        const tb = () => { const b = document.createElement('button'); b.type = 'button'; b.textContent = '🧹'; b.title = 'ترتيب النص بالذكاء الاصطناعي حسب قواعدك'; b.addEventListener('click', async () => { const old = ta.value, v = await window.aiTidy(old); if (v == null) return; if (v !== old && ta.value === old) { window.__setTa ? window.__setTa(ta, v) : (ta.value = v); ta.dispatchEvent(new Event('input')); showToast('تم ترتيب النص ✓'); } else showToast('النص مرتب أصلاً'); const done = ta.value; b.style.display = 'none'; ta.addEventListener('input', function f() { if (ta.value !== done) { b.style.display = ''; ta.removeEventListener('input', f); } }); }); return b; };
         const btn = isBtn(n), c = document.createElement('div'); c.className = 'more-card'; c.dataset.mode = btn ? 'b' : 'm';
         ['pointerdown', 'dblclick', 'click'].forEach((t) => c.addEventListener(t, (e) => e.stopPropagation()));
         const h = document.createElement('div'); h.className = 'mh';
@@ -5274,6 +5300,7 @@
           if (isBtn(n)) {
             if (box.querySelector('.btn-face')) return;
             const f = document.createElement('div'); f.className = 'btn-face'; f.dataset.id = n.id;
+            { const pal = getPalette(n.colorId), dk = document.documentElement.classList.contains('dark'); f.style.background = dk ? pal.rectBg : pal.rectLightBg; f.style.color = dk ? pal.text : pal.lightText; }
             const t = document.createElement('div'); t.className = 'bt'; t.dir = 'auto'; t.textContent = n.btnTitle || 'اضغط هنا'; t.style.fontSize = Math.max(14, (n.fontSize || 13) + 3) + 'px';
             const hn = document.createElement('div'); hn.className = 'bh'; hn.textContent = 'اضغط هنا ▾';
             f.append(t, hn); box.appendChild(f);
