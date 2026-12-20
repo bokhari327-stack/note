@@ -531,6 +531,8 @@
     html.dark .more-card{background:#1e293b;color:#e2e8f0}
     .more-card .mh{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12px;margin-bottom:4px}
     .more-card .mh button{border:0;background:transparent;color:inherit;font-size:14px;cursor:pointer}
+    .more-card .mh{gap:6px}
+    .more-card .mh>button:last-child{margin-inline-start:28px;padding:2px 8px;border-inline-start:1px solid rgba(148,163,184,.5)}
     .more-card textarea{width:100%;min-height:110px;resize:none;overflow:hidden;background:transparent;color:inherit;border:0;outline:0;font:inherit;line-height:1.7}
     textarea,.node-text-editor,.term-view,.more-card textarea{unicode-bidi:plaintext}
     .node-action-bar{top:auto !important;bottom:calc(100% + 8px);flex-wrap:wrap;justify-content:center;align-content:center;white-space:nowrap !important;width:max-content;max-width:min(94vw,360px);gap:5px 4px;padding:6px 8px}
@@ -4923,7 +4925,7 @@
     // ===== مساعد الذكاء الصناعي (Gemini) =====
     (function () {
       const LS = 'nx_ai_cfg';
-      const cfg = (() => { try { return Object.assign({ key: '', model: 'gemini-flash-latest', style: '', tidyRules: '', deep: false }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { key: '', model: 'gemini-flash-latest', style: '', tidyRules: '', deep: false }; } })();
+      const cfg = (() => { try { return Object.assign({ key: '', model: 'gemini-flash-lite-latest', style: '', tidyRules: '', deep: false }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { key: '', model: 'gemini-flash-lite-latest', style: '', tidyRules: '', deep: false }; } })();
       const save = () => { try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {} };
       const $c = (t, a, h) => { const e = document.createElement(t); if (a) e.className = a; if (h != null) e.textContent = h; return e; };
       const panel = $c('div'); panel.id = 'ai-panel'; panel.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -4950,7 +4952,7 @@
       panel.append(hubInfo, ins, chips, tidyLab, top, status, set); document.body.appendChild(panel);
       gear.addEventListener('click', () => { set.style.display = set.style.display === 'none' ? '' : 'none'; });
       close.addEventListener('click', () => { panel.style.display = 'none'; });
-      [kIn, mIn, sIn, tIn].forEach((e) => e.addEventListener('input', () => { cfg.key = kIn.value.trim(); cfg.model = mIn.value.trim() || 'gemini-flash-latest'; cfg.style = sIn.value; cfg.tidyRules = tIn.value; save(); }));
+      [kIn, mIn, sIn, tIn].forEach((e) => e.addEventListener('input', () => { cfg.key = kIn.value.trim(); cfg.model = mIn.value.trim() || 'gemini-flash-lite-latest'; cfg.style = sIn.value; cfg.tidyRules = tIn.value; save(); }));
       let snap = null;
       const hub = () => { const p = getActivePage(); return selectedNodeId ? p.nodes.find((n) => n.id === selectedNodeId) : null; };
       const lab = (n) => (n.text || '').replace(/\s+/g, ' ').trim();
@@ -5425,6 +5427,16 @@
           }
         });
       };
+      // أي ضغطة برّه البطاقة تقفلها (إلا ضغطة على عقدتها نفسها، لأنها بتفتح/تطوي لوحدها)
+      document.addEventListener('pointerdown', (e) => {
+        if (!open.size) return;
+        const t = e.target; if (!(t && t.closest)) return;
+        if (t.closest('.more-card')) return;
+        const own = t.closest('.mind-node');
+        if (own && open.has(own.dataset.nodeId)) return;
+        if (t.closest('#status-toast')) return;
+        open.clear(); renderNodes();
+      }, true);
       // الضغط على وجه الزر يفتح/يطوي (يعمل حتى لو أُعيد رسم العقدة عند الاختيار)، والسحب يحرك العقدة عادي
       let st = null;
       nodesLayer.addEventListener('pointerdown', (e) => { const f = e.target.closest && e.target.closest('.btn-face'); st = f ? { id: f.dataset.id, x: e.clientX, y: e.clientY } : null; }, true);
