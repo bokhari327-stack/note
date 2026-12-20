@@ -4941,8 +4941,10 @@
       const deepLab = $c('label', 'row'), deepCb = $c('input'); deepCb.type = 'checkbox'; deepCb.style.width = 'auto'; deepCb.checked = !!cfg.deep;
       deepLab.append(deepCb, document.createTextNode('ترتيب بتفكير أعمق (أدق مع القواعد المعقدة، لكن أبطأ)'));
       deepCb.addEventListener('change', () => { cfg.deep = deepCb.checked; save(); });
+      const testBtn = $c('button', '', '🔌 اختبار الاتصال والموديلات'); testBtn.type = 'button'; testBtn.style.marginTop = '6px';
+      const testRes = $c('div'); testRes.style.cssText = 'margin:6px 0;font-size:12px;line-height:1.7';
       const note = $c('div', '', 'المفتاح بيتخزن في جهازك بس (خارج بياناتك وملفات التصدير). النص المرسل بيروح لخوادم Google. راجع أي محتوى طبي يضيفه الذكاء قبل الاعتماد عليه.'); note.style.cssText = 'opacity:.7;font-size:11px;line-height:1.5';
-      set.append(kIn, mIn, sIn, tIn, deepLab, note);
+      set.append(kIn, mIn, sIn, tIn, deepLab, testBtn, testRes, note);
       const tidyLab = $c('label', 'row'), tidy = $c('input'); tidy.type = 'checkbox'; tidy.style.width = 'auto'; tidyLab.append(tidy, document.createTextNode('ترتيب شجري منتظم (يحرك العقد الموجودة). الافتراضي: يتبع نمطك ولا يحرك شيء'));
       const top = $c('div', 'row'); top.append(run, undo, gear, close);
       panel.append(hubInfo, ins, chips, tidyLab, top, status, set); document.body.appendChild(panel);
@@ -5002,7 +5004,7 @@
       const core = (x) => (x || '').replace(/[^\p{L}\p{N}]/gu, '');
       // نداء Gemini بالبث (stream): المهلة تتجدد مع كل قطعة وصلت، فما بيقطع طالما شغال
       async function geminiStream(sys, user, o) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:streamGenerateContent?alt=sse`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(o.model || cfg.model)}:streamGenerateContent?alt=sse`;
         // Gemini 3 بيستخدم thinkingLevel، و Gemini 2.5 بيستخدم thinkingBudget؛ بنجرب بالترتيب
         const variants = o.deep ? [{ thinkingLevel: 'low' }, { thinkingBudget: 1024 }, null] : [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null];
         let vi = 0, retried = false;
@@ -5014,7 +5016,7 @@
           try {
             r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
               body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: gen }) });
-          } catch (e) { clearTimeout(timer); throw new Error(e && e.name === 'AbortError' ? 'الذكاء ما رد في الوقت المحدد، جرّب تاني' : (e && e.message) || 'تعذر الاتصال'); }
+          } catch (e) { clearTimeout(timer); const er = new Error(e && e.name === 'AbortError' ? 'الذكاء ما رد في الوقت المحدد، جرّب تاني' : (e && e.message) || 'تعذر الاتصال'); if (e && e.name === 'AbortError') er.code = 'timeout'; throw er; }
           if (!r.ok) {
             clearTimeout(timer); const j = await r.json().catch(() => ({}));
             if (r.status === 400 && vi < variants.length - 1) { vi++; continue; }
@@ -5039,6 +5041,51 @@
           return out;
         }
       }
+      // طريقة بديلة بدون بث (لو الشبكة بتؤخر الـ stream)، وبتُستخدم في اختبار الموديلات
+      async function geminiOnce(model, sys, user, o) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const variants = o.deep ? [{ thinkingLevel: 'low' }, { thinkingBudget: 1024 }, null] : [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null];
+        let vi = 0, retried = false;
+        for (;;) {
+          const gen = { temperature: 0 }; if (o.maxOut) gen.maxOutputTokens = o.maxOut; if (variants[vi]) gen.thinkingConfig = variants[vi];
+          const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), o.timeout || 60000);
+          let r, j;
+          try {
+            r = await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+              body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: gen }) });
+            j = await r.json().catch(() => ({}));
+          } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'ما رد في الوقت المحدد' : (e && e.message) || 'تعذر الاتصال'); }
+          finally { clearTimeout(timer); }
+          if (!r.ok) {
+            if (r.status === 400 && vi < variants.length - 1) { vi++; continue; }
+            if ((r.status === 429 || r.status === 503) && !retried) { retried = true; await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+            throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+          }
+          const t = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+          if (!t.trim()) throw new Error('رد فاضي من الذكاء');
+          return t;
+        }
+      }
+      testBtn.addEventListener('click', async () => {
+        if (!cfg.key) { testRes.textContent = 'ضع مفتاح Gemini أولاً.'; return; }
+        testRes.textContent = '⏳ بختبر الموديلات (كل واحد بحد أقصى 20 ثانية)…';
+        const rows = [];
+        const draw = () => {
+          testRes.textContent = '';
+          rows.forEach((x) => {
+            const line = $c('div', 'row'); line.append($c('span', '', `${x.ok ? '✅' : '❌'} ${x.m} — ${x.ok ? x.dt + ' ثانية' : x.err}`));
+            if (x.ok) { const u = $c('button', '', 'استخدمه'); u.type = 'button'; u.addEventListener('click', () => { mIn.value = x.m; cfg.model = x.m; save(); showToast('الموديل: ' + x.m); }); line.appendChild(u); }
+            testRes.appendChild(line);
+          });
+        };
+        for (const m of ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+          const t0 = Date.now();
+          try { await geminiOnce(m, 'Reply with the single word OK.', 'OK', { timeout: 20000, maxOut: 20 }); rows.push({ m, ok: true, dt: ((Date.now() - t0) / 1000).toFixed(1) }); }
+          catch (e) { rows.push({ m, ok: false, err: (e && e.message ? e.message : String(e)).slice(0, 90) }); }
+          draw();
+        }
+        testRes.appendChild($c('div', '', 'اختر الأسرع. لو كلهم فشلوا بنفس الرسالة، المشكلة في الاتصال بخوادم Google أو في المفتاح.'));
+      });
       window.aiTidy = async function (text) {
         if (!text || !text.trim()) return text;
         if (!cfg.key) { showToast('ضع مفتاح Gemini في ✨ ذكاء ثم ⚙ عشان الذكاء يرتب'); return null; }
@@ -5053,10 +5100,15 @@
           (cfg.style ? 'The author\'s general style notes: ' + cfg.style + '. ' : '') +
           'Reply with ONLY the arranged text itself: no JSON, no quotes, no markdown fences, no explanation.';
         try {
-          let out = await geminiStream(sys, text, {
-            deep: !!cfg.deep, maxOut: Math.min(8192, Math.max(1024, text.length * 2)),
-            firstTimeout: cfg.deep ? 120000 : 40000, idleTimeout: cfg.deep ? 30000 : 20000, onProgress: (n) => { chars = n; }
-          });
+          const maxOut = Math.min(8192, Math.max(1024, text.length * 2));
+          let out;
+          try {
+            out = await geminiStream(sys, text, { deep: !!cfg.deep, maxOut, firstTimeout: cfg.deep ? 120000 : 25000, idleTimeout: cfg.deep ? 30000 : 20000, onProgress: (n) => { chars = n; } });
+          } catch (e) {
+            if (!(e && e.code === 'timeout')) throw e;
+            showToast('⏳ جاري المحاولة بطريقة بديلة…');
+            out = await geminiOnce(cfg.model, sys, text, { deep: !!cfg.deep, maxOut, timeout: cfg.deep ? 120000 : 60000 });
+          }
           out = out.replace(/^\s*```[a-z]*\n?/i, '').replace(/\n?```\s*$/i, '').trim();
           const a = core(text).length, b = core(out).length;
           if (!out || !a || b < a * 0.88 || b > a * 1.12) { showToast('الذكاء غيّر في المحتوى، ما طبقت النتيجة'); return null; }
