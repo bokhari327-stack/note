@@ -593,8 +593,10 @@
         <button id="add-child-btn" type="button" title="إضافة فرع للعنصر المحدد (Tab، أو Alt+Enter أثناء الكتابة)" class="tool-btn teal">↳ فرع</button>
         <button id="connect-mode-btn" type="button" title="اربط مفهومين بسهم (L، و Esc للإلغاء)" class="tool-btn subtle">↗ ربط</button>
       <button id="sel-mode-btn" type="button" title="تحديد عدة عقد لنسخها لصفحة تانية (Shift+ضغط على الكمبيوتر)" class="tool-btn subtle">☑ تحديد</button>
+
       <button id="ai-btn" type="button" title="مساعد ذكاء صناعي (Gemini) يوسّع ويرتّب الفروع بأسلوبك" class="tool-btn subtle">✨ ذكاء</button>
       <button id="inbox-btn" type="button" title="صندوق الأسئلة: خزّن سؤالاً بعد حله كتقرير ثم ضعه في الخريطة" class="tool-btn subtle">📥 صندوق</button>
+
         <button id="note-btn" type="button" class="tool-btn subtle" title="ملاحظة للصفحة: تظهر زي العقدة، اسحبها لأي مكان واضغطها للكتابة" aria-label="ملاحظة للصفحة">📝</button>
         <button id="link-btn" type="button" class="tool-btn subtle" title="ربط العنصر المحدد بمعلومة في صفحة تانية" aria-label="ربط بين الصفحات">🔗</button>
         <button id="term-btn" type="button" class="tool-btn subtle" title="ربط كلمة بخريطة تشرحها أو بملاحظة (حدد الكلمة أولاً)" aria-label="ربط كلمة">🔖</button>
@@ -5338,9 +5340,12 @@
       const meta = $q('div', 'ib-row'); meta.append(sysIn, topIn);
       const bLocal = $q('button', '', '💾 حفظ'), bAI = $q('button', 'pri', '✨ حفظ وصيّغ كتقرير'); bLocal.type = bAI.type = 'button';
       const acts = $q('div', 'ib-row'); acts.append(bLocal, bAI);
-      const status = $q('div', 'ib-st'), chips = $q('div', 'ib-row'), list = $q('div');
-      panel.append(head, raw, meta, acts, status, chips, list, dlS, dlT); document.body.appendChild(panel);
-      let filter = '', openId = null, placeId = null;
+      const status = $q('div', 'ib-st'), chips = $q('div', 'ib-row'), topics = $q('div', 'ib-row'), list = $q('div');
+      const sq = $q('input'); sq.placeholder = '🔍 ابحث في الصندوق (عنوان، موضوع، نص التقرير…)'; sq.dir = 'auto';
+      const normI = (t) => String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+      panel.append(head, raw, meta, acts, status, sq, chips, topics, list, dlS, dlT); document.body.appendChild(panel);
+      let filter = '', tfilter = '', openId = null, placeId = null;
+      sq.addEventListener('input', () => render());
       const badge = $q('span'); badge.style.marginInlineStart = '4px';
       const btn = document.getElementById('inbox-btn'); if (btn) btn.appendChild(badge);
       const updBadge = () => { badge.textContent = box().length ? `(${box().length})` : ''; };
@@ -5396,12 +5401,16 @@
         const r = $q('div', 'ib-row'); r.append(bS, bP); wrap.append(selP, selN, r, st); return wrap;
       }
       function render() {
-        updBadge(); chips.textContent = ''; list.textContent = '';
-        const all = box(), cnt = {}; all.forEach((x) => { cnt[x.sys || 'غير مصنف'] = (cnt[x.sys || 'غير مصنف'] || 0) + 1; });
-        const mk = (k, t) => { const b = $q('button', 'chip' + (filter === k ? ' on' : ''), t); b.type = 'button'; b.addEventListener('click', () => { filter = k; render(); }); chips.appendChild(b); };
-        if (all.length) mk('', `الكل (${all.length})`); Object.keys(cnt).forEach((k) => mk(k, `${k} (${cnt[k]})`));
-        const shown = all.filter((x) => !filter || (x.sys || 'غير مصنف') === filter);
-        if (!shown.length) list.appendChild($q('div', 'ib-st', 'الصندوق فاضي. الصق سؤالاً فوق.'));
+        updBadge(); chips.textContent = ''; topics.textContent = ''; list.textContent = '';
+        const terms = normI(sq.value).split(/\s+/).filter(Boolean), all = box();
+        const base = all.filter((x) => { const n = normI([x.title, x.sys, x.topic, x.rep].join(' ')); return terms.every((w) => n.includes(w)); });
+        const cnt = {}; base.forEach((x) => { cnt[x.sys || 'غير مصنف'] = (cnt[x.sys || 'غير مصنف'] || 0) + 1; });
+        const mk = (k, t) => { const b = $q('button', 'chip' + (filter === k ? ' on' : ''), t); b.type = 'button'; b.addEventListener('click', () => { filter = k; tfilter = ''; render(); }); chips.appendChild(b); };
+        if (all.length) mk('', `الكل (${base.length})`); Object.keys(cnt).forEach((k) => mk(k, `${k} (${cnt[k]})`));
+        if (filter) { const tc = {}; base.filter((x) => (x.sys || 'غير مصنف') === filter).forEach((x) => { const k = x.topic || 'بدون موضوع'; tc[k] = (tc[k] || 0) + 1; });
+          Object.keys(tc).forEach((k) => { const b = $q('button', 'chip' + (tfilter === k ? ' on' : ''), `${k} (${tc[k]})`); b.type = 'button'; b.addEventListener('click', () => { tfilter = tfilter === k ? '' : k; render(); }); topics.appendChild(b); }); }
+        const shown = base.filter((x) => (!filter || (x.sys || 'غير مصنف') === filter) && (!tfilter || (x.topic || 'بدون موضوع') === tfilter));
+        if (!shown.length) list.appendChild($q('div', 'ib-st', all.length ? 'ما في نتائج. جرّب كلمة أقصر أو شيل الفلتر.' : 'الصندوق فاضي. الصق سؤالاً فوق.'));
         shown.forEach((it) => {
           const c = $q('div', 'ib-card'), t = $q('div', 'ib-t', it.title), tg = $q('div', 'ib-tag', [it.sys, it.topic].filter(Boolean).join(' › ') || 'غير مصنف');
           const open = openId === it.id, body = open ? $q('textarea') : $q('div', 'ib-rep', it.rep);
@@ -5417,8 +5426,10 @@
           c.append(body, r); if (placeId === it.id) c.appendChild(placement(it)); list.appendChild(c);
         });
       }
+      window.__ibOpen = (id) => { openId = id; filter = ''; render(); };
       updBadge();
     })();
+
   </script>
 </body>
 </html>
